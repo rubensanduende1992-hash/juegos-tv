@@ -1,0 +1,81 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Retro</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}html,body{height:100%;margin:0}
+body{background:#120a05 url(/bg-phone.jpg) center/cover fixed no-repeat;color:#fff;font-family:system-ui,Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.shade{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(10,6,3,.72)}
+#rot{display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:9;background:#120a05;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+#rot .ri{font-size:90px;color:#ffe08a}#rot button{margin-top:14px;padding:12px 22px;border:0;border-radius:12px;background:linear-gradient(#ffd96a,#d9981a);font-weight:800;font-size:18px;color:#2a1600}
+@media (orientation:portrait){#rot{display:flex}}
+#app{position:fixed;left:0;top:0;right:0;bottom:0}
+.box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:80%;background:rgba(24,14,8,.92);border:3px solid #c9962e;border-radius:20px;padding:4vh;text-align:center;font-size:4.5vh}
+.box input{width:100%;padding:2vh;font-size:6vh;border-radius:2vh;border:3px solid #6b4a1a;background:#1a1008;color:#fff;text-align:center;margin:2vh 0}
+.ok{border:0;border-radius:3vh;background:linear-gradient(#ffd96a,#d9981a);font-weight:900;color:#2a2000;box-shadow:0 1vh 3vh #000}
+.ok:active{transform:scale(.96)}
+/* menú */
+.m{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center}
+.mb{width:24vw;height:60vh;margin:0 2vw;border-radius:3vh;background:linear-gradient(#3a2a18,#1c1209);color:#ffe08a;font-size:16vh;font-weight:900;border:.6vh solid #c9962e;box-shadow:0 1vh 3vh #000}
+.mb:active{transform:scale(.96);filter:brightness(1.3)}
+.mc{width:36vw;text-align:center}
+.mc .t{font-size:4.6vh;color:#cfd6e6;letter-spacing:.3vh}.mc .n{font-size:7vh;font-weight:900;color:#ffe08a;margin:2vh 0;line-height:1.1;max-height:24vh;overflow:hidden;word-break:break-word}
+.mc .c{font-size:4vh;color:#cfd6e6;margin-bottom:2vh}
+.mc .ok{width:100%;padding:2.2vh;font-size:8vh}
+.mc .sm{margin-top:2vh;display:flex;justify-content:center}.mc .sm button{margin:0 1vw;padding:1.4vh 3vw;font-size:4vh;border-radius:2vh;border:.4vh solid #c9962e;background:#1c1209;color:#ffe08a;font-weight:800}
+/* joystick */
+.pb{position:absolute;border:0;color:#ffe08a;font-weight:900;font-family:system-ui,Arial,sans-serif;background:linear-gradient(#3a2a18,#1c1209);border:.5vh solid #c9962e;box-shadow:0 1vh 2.4vh #000,inset 0 .4vh 0 rgba(255,255,255,.18);touch-action:none;display:flex;align-items:center;justify-content:center;padding:0}
+.pb.dn{filter:brightness(1.7);transform:scale(.95)}
+.dp{border-radius:2.4vh;font-size:9vh;width:17vh;height:17vh}
+.ab{border-radius:50%;font-size:8vh;width:20vh;height:20vh}
+.sh2{border-radius:3vh;font-size:3.6vh;width:17vw;height:9vh;letter-spacing:.2vh}
+.lr{border-radius:2vh;font-size:5vh;width:22vw;height:12vh}
+.top{position:absolute;left:0;right:0;top:1.2vh;text-align:center;font-size:3.6vh;color:#cfd6e6;pointer-events:none}.top b{color:#ffe08a}
+.sb{position:absolute;border:.4vh solid #6b4a1a;background:#1a1008;color:#cfd6e6;border-radius:2vh;padding:1.2vh 2.4vw;font-size:3.4vh;font-weight:800;touch-action:manipulation}
+</style></head><body><div class="shade"></div>
+<div id="rot"><div class="ri">↻</div><b style="font-size:24px">Girá el celular</b><span style="color:#cfd6e6">El control se usa en horizontal</span><button onclick="goLand()">Pantalla completa</button></div>
+<div id="app"><div class="box"><b>Conectando con la TV…</b></div></div>
+<script>
+var $=function(s){return document.querySelector(s)},E=function(s){return String(s).replace(/[&<>"]/g,function(c){return '&#'+c.charCodeAt(0)+';'})};
+try{AndroidPhone.landscape(true)}catch(e){}
+function goLand(){var e=document.documentElement;try{(e.requestFullscreen||e.webkitRequestFullscreen).call(e);setTimeout(function(){try{screen.orientation.lock('landscape')}catch(x){}},300)}catch(x){}}
+var id=sessionStorage.retro_cid||'',name=localStorage.juegostv_name||'',s=null,last='',joining=false,view='',held={},q=Promise.resolve(),exitArm=0;
+function post(b){b.id=id;return fetch('/act',{method:'POST',body:JSON.stringify(b)}).then(function(r){return r.json()})}
+function sendPad(b,v){q=q.then(function(){return fetch('/act',{method:'POST',body:JSON.stringify({id:id,t:'pad',b:b,v:v})})}).catch(function(){})}
+function join(){if(joining)return;joining=true;post({t:'join',name:name}).then(function(r){joining=false;if(r.id){id=r.id;sessionStorage.retro_cid=id;poll()}}).catch(function(){joining=false})}
+function poll(){fetch('/state?id='+encodeURIComponent(id),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+ if(j.game!=='retro'){location.replace('/control.html');return}
+ var k=JSON.stringify(j);if(k===last)return;last=k;s=j;show()}).catch(function(){if(!s)$('#app').innerHTML='<div class="box"><b>Conectando con la TV…</b></div>'})}
+function show(){var A=$('#app');
+ if(!name){if(!$('#nm'))A.innerHTML='<div class="box"><div>¿Cómo te llamás?</div><input id="nm" maxlength="12" autocomplete="off"><button class="ok" style="padding:2vh 6vw;font-size:6vh" onclick="setName()">Entrar</button></div>';view='name';return}
+ if(s.me<0){join();return}
+ if(s.mode==='play'){if(view!=='pad'){view='pad';buildPad()}$('#ti').innerHTML='Jugador '+(s.pad+1)+' · <b>'+E(s.cur)+'</b>'+(s.err?' · '+E(s.err):(s.run?'':' · cargando…'));$('#st').textContent=s.stretch?'Pantalla: completa':'Pantalla: normal';return}
+ view='menu';releaseAll();
+ var list=s.mode==='list';
+ var msg=!s.perm?'Dale permiso en la TV (OK)':(s.empty?'Copiá la carpeta Juegos a la TV box':'');
+ A.innerHTML='<div class="m"><button class="mb" onclick="mv(-1)">◀</button><div class="mc"><div class="t">'+(list?'ELEGÍ EL JUEGO':'ELEGÍ LA CONSOLA')+'</div><div class="n">'+E(s.cur||'—')+'</div><div class="c">'+(msg?E(msg):(list?(s.idx+1)+' / '+s.count:s.count+' juegos'))+'</div><button class="ok" onclick="ok()">OK</button><div class="sm">'+(list?'<button onclick="pg(-1)">▲ 5</button><button onclick="pg(1)">▼ 5</button>':'')+'<button onclick="bk()">Volver</button></div></div><button class="mb" onclick="mv(1)">▶</button></div>'}
+function setName(){var v=$('#nm').value.trim();if(!v)return;name=v;localStorage.juegostv_name=v;last='';poll()}
+var buzz=function(){try{navigator.vibrate(25)}catch(e){}};
+function mv(d){buzz();post({t:'move',d:d}).then(poll)}function pg(d){buzz();post({t:'page',d:d}).then(poll)}function ok(){buzz();post({t:'ok'}).then(poll)}function bk(){buzz();post({t:'back'}).then(function(){setTimeout(poll,400)})}
+
+/* joystick */
+function buildPad(){
+ var A=$('#app');
+ var H='<div class="top" id="ti"></div>';
+ H+='<button class="pb lr" style="left:3vw;top:1.2vh;margin-top:5vh" data-b="10">L</button><button class="pb lr" style="right:3vw;top:1.2vh;margin-top:5vh" data-b="11">R</button>';
+ H+='<button class="pb dp" style="left:19vh;bottom:36vh" data-b="4">▲</button><button class="pb dp" style="left:2vh;bottom:19vh" data-b="6">◀</button><button class="pb dp" style="left:36vh;bottom:19vh" data-b="7">▶</button><button class="pb dp" style="left:19vh;bottom:2vh" data-b="5">▼</button>';
+ H+='<button class="pb ab" style="right:20vh;bottom:36vh" data-b="9">X</button><button class="pb ab" style="right:2vh;bottom:19vh" data-b="8">A</button><button class="pb ab" style="right:38vh;bottom:19vh" data-b="1">Y</button><button class="pb ab" style="right:20vh;bottom:2vh" data-b="0">B</button>';
+ H+='<button class="pb sh2" style="left:calc(50% - 18vw);bottom:12vh" data-b="2">SELECT</button><button class="pb sh2" style="left:calc(50% + 1vw);bottom:12vh" data-b="3">START</button>';
+ H+='<button class="sb" id="ex" style="left:calc(50% - 20vw);top:11vh" onclick="doExit()">Menú</button><button class="sb" id="st" style="left:calc(50% + 2vw);top:11vh" onclick="post({t:\'stretch\'}).then(poll)">Pantalla</button>';
+ A.innerHTML=H;
+ Array.prototype.forEach.call(A.querySelectorAll('.pb'),function(el){
+  var b=+el.getAttribute('data-b');
+  function dn(e){e.preventDefault();if(held[b])return;held[b]=1;el.classList.add('dn');buzz();sendPad(b,1);try{el.setPointerCapture(e.pointerId)}catch(x){}}
+  function up(e){if(e&&e.preventDefault)e.preventDefault();if(!held[b])return;delete held[b];el.classList.remove('dn');sendPad(b,0)}
+  el.addEventListener('pointerdown',dn);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);
+  el.oncontextmenu=function(e){e.preventDefault()};
+ });
+}
+function releaseAll(){for(var b in held){sendPad(+b,0)}held={}}
+function doExit(){var n=Date.now();if(n-exitArm<2500){exitArm=0;releaseAll();post({t:'back'});view='';return}exitArm=n;$('#ex').textContent='¿Salir? Tocá de nuevo';setTimeout(function(){var e=$('#ex');if(e&&Date.now()-exitArm>=2400)e.textContent='Menú'},2600)}
+document.addEventListener('visibilitychange',function(){if(document.hidden)releaseAll()});
+document.addEventListener('contextmenu',function(e){e.preventDefault()});
+poll();setInterval(function(){poll()},900);
+</script></body></html>

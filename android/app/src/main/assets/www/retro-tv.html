@@ -1,0 +1,136 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no"><title>Retro</title>
+<script>window.onerror=function(m,u,l,c){var d=document.getElementById("err");if(!d){d=document.createElement("pre");d.id="err";d.style.cssText="position:fixed;left:0;top:0;right:0;z-index:99;margin:0;padding:16px;background:#b00020;color:#fff;font:24px monospace;white-space:pre-wrap";(document.body||document.documentElement).appendChild(d)}d.textContent+=m+" ("+String(u||"").split("/").pop()+":"+l+":"+c+")\n"}</script>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:#000;overflow:hidden;font-family:system-ui,Arial,sans-serif;color:#fff}
+html{font-size:16px}
+#menu{position:fixed;left:0;top:0;width:100%;height:100%;background:#0b0f1a url(/bg-menu.jpg) center center/cover no-repeat}
+#menu .sh{position:absolute;left:0;top:0;width:100%;height:100%;background:rgba(5,8,18,.6)}
+#menu .in{position:absolute;left:0;top:0;width:100%;height:100%}
+.ttl{position:absolute;left:0;right:0;top:5%;text-align:center;font:900 4.6rem system-ui,Arial,sans-serif;letter-spacing:.12em;text-shadow:0 0 .6rem #4aa3ff,0 .15rem .5rem #000}
+.sub{position:absolute;left:0;right:0;top:15%;text-align:center;font:700 2rem system-ui,Arial,sans-serif;color:#ffe9b0;text-shadow:0 .1rem .3rem #000}
+#cards{position:absolute;left:0;right:0;top:27%;display:flex;justify-content:center}
+.card{width:25rem;height:30rem;margin:0 1.6rem;border-radius:2rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:.35rem solid rgba(255,255,255,.25);box-shadow:0 .6rem 2rem rgba(0,0,0,.7);opacity:.62;transition:transform .2s,opacity .2s;cursor:pointer}
+.card.on{transform:scale(1.1);opacity:1;border-color:#fff3b0;box-shadow:0 0 0 .4rem #fff3b0,0 0 4rem 1rem rgba(255,215,90,.9)}
+.card b{font:900 3.4rem system-ui,Arial,sans-serif;letter-spacing:.06em;line-height:1.1;text-shadow:0 .15rem .4rem #000;padding:0 1rem}
+.card small{display:block;margin-top:1.4rem;font:700 2.1rem system-ui,Arial,sans-serif;background:rgba(0,0,0,.45);border-radius:99px;padding:.25rem 1.2rem}
+#list{position:absolute;left:12%;right:12%;top:19%;height:66%;display:none}
+.row{height:8.6rem;margin:.6rem 0;border-radius:1.4rem;background:rgba(20,10,4,.72);border:.25rem solid rgba(201,150,46,.6);display:flex;align-items:center;padding:0 2.4rem;font:800 3.4rem system-ui,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.75}
+.row.on{opacity:1;background:rgba(255,215,90,.92);color:#2a1600;border-color:#fff;box-shadow:0 0 3rem rgba(255,215,90,.9);transform:scale(1.03)}
+.row span{overflow:hidden;text-overflow:ellipsis}
+#msg{position:absolute;left:12%;right:12%;top:40%;display:none;text-align:center;background:rgba(20,10,4,.86);border:.3rem solid #c9962e;border-radius:2rem;padding:2.4rem 3rem;font:700 2.6rem/1.35 system-ui,Arial,sans-serif}
+#msg small{display:block;margin-top:1.2rem;font-size:2rem;opacity:.85;font-weight:600}
+#foot{position:absolute;left:0;right:0;bottom:3%;text-align:center;font:700 2rem system-ui,Arial,sans-serif;color:#ffe9b0;text-shadow:0 .1rem .3rem #000}
+#chips{position:absolute;left:0;right:0;bottom:9%;display:flex;justify-content:center;font:700 2rem system-ui,Arial,sans-serif}
+#chips span{margin:0 .6rem;background:rgba(20,10,4,.75);border:.15rem solid #c9962e;border-radius:99px;padding:.15rem 1.2rem;color:#ffe9b0}
+#game{position:fixed;left:0;top:0;width:100%;height:100%;display:none;background:#000}
+#ejs{position:absolute;left:0;top:0;width:100%;height:100%}
+#ejs canvas{background:#000}
+body.str #ejs canvas{width:100%!important;height:100%!important}
+.ejs_menu_bar,.ejs_virtualGamepad_parent{display:none!important}
+#ld{position:fixed;left:0;right:0;top:0;bottom:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,.78);color:#ffe08a;font:900 4rem system-ui,Arial,sans-serif;text-align:center;z-index:5}
+#ld small{display:block;margin-top:1.4rem;color:#fff;font:600 2.2rem/1.3 system-ui,Arial,sans-serif;max-width:80%}
+</style></head><body>
+<div id="menu"><div class="sh"></div><div class="in">
+<div class="ttl" id="ttl">RETRO</div><div class="sub" id="sub"></div>
+<div id="cards"></div><div id="list"></div><div id="msg"></div>
+<div id="chips"></div><div id="foot"></div>
+</div></div>
+<div id="game"><div id="ejs"></div></div>
+<div id="ld"><span id="ldt">Cargando…</span><small id="lds"></small></div>
+<script>
+function fit(){document.documentElement.style.fontSize=(Math.min(innerWidth,innerHeight*16/9)/100)+'px'}
+addEventListener('resize',fit);fit();setTimeout(fit,300);
+const E=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const SYS=[
+ {k:'nes',n:'FAMILY<br>NES',core:'nes',a:'#d8402f',b:'#6d130c'},
+ {k:'snes',n:'SUPER<br>NINTENDO',core:'snes',a:'#7b6fd6',b:'#2a2468'},
+ {k:'sega',n:'SEGA',core:'segaMD',a:'#2f7fe0',b:'#0e2a63'}];
+const S={mode:'sys',si:0,gi:0,roms:[],dirs:[],pl:[],perm:true,appdir:'',run:false,loading:false,err:'',stretch:false,title:''};
+const $=id=>document.getElementById(id);
+function romsOf(k){return S.roms.filter(r=>r.s===k)}
+function chg(){try{Android.changed()}catch(e){}}
+
+function loadList(){
+ try{S.perm=Android.hasStorage();S.appdir=Android.appDir()}catch(e){}
+ var x=new XMLHttpRequest();x.open('GET','/retro/list?t='+Date.now());x.onload=function(){try{var j=JSON.parse(x.responseText);
+  var k=JSON.stringify(j);if(k!==S._k){S._k=k;S.roms=j.roms||[];S.dirs=j.dirs||[];if(S.gi>=romsOf(SYS[S.si].k).length)S.gi=0;render()}}catch(e){}};x.send();
+}
+function render(){
+ if(S.mode==='play'){return}
+ var sy=SYS[S.si],L=romsOf(sy.k),empty=S.roms.length===0;
+ $('cards').style.display=S.mode==='sys'?'flex':'none';
+ $('list').style.display=S.mode==='list'?'block':'none';
+ $('ttl').textContent=S.mode==='list'?sy.n.replace('<br>',' '):'RETRO';
+ $('sub').textContent=S.mode==='sys'?'ELEGÍ LA CONSOLA':(L.length?(S.gi+1)+' / '+L.length:'');
+ var msg='';
+ if(!S.perm)msg='Falta el permiso para leer la carpeta <b>Juegos</b>.<small>Apretá OK y activá “Permitir acceso a todos los archivos” para Juegos TV.</small>';
+ else if(empty)msg='No encontré juegos todavía.<small>Copiá la carpeta <b>Juegos</b> (con las subcarpetas NES, SNES y Sega) a la memoria de la TV box, o conectá el pendrive.'+(S.appdir?'<br>También sirve: '+E(S.appdir):'')+'</small>';
+ else if(S.mode==='list'&&!L.length)msg='No hay juegos de esta consola.';
+ $('msg').innerHTML=msg;$('msg').style.display=msg&&S.mode==='sys'||(msg&&S.mode==='list')?'block':'none';
+ if(S.mode==='sys'){
+  $('cards').innerHTML=SYS.map(function(s,i){var n=romsOf(s.k).length;return '<div class="card'+(i===S.si?' on':'')+'" data-i="'+i+'" style="background:linear-gradient(160deg,'+s.a+','+s.b+')"><b>'+s.n+'</b><small>'+n+(n===1?' juego':' juegos')+'</small></div>'}).join('');
+  if(msg)$('cards').style.top='14%';else $('cards').style.top='27%';
+  Array.prototype.forEach.call(document.querySelectorAll('.card'),function(c){c.onclick=function(){S.si=+c.getAttribute('data-i');ok()}});
+ }else{
+  var h='',from=Math.max(0,Math.min(S.gi-3,L.length-7)),to=Math.min(L.length,from+7);
+  for(var i=from;i<to;i++)h+='<div class="row'+(i===S.gi?' on':'')+'" data-i="'+i+'"><span>'+E(L[i].n)+'</span></div>';
+  $('list').innerHTML=h;
+  Array.prototype.forEach.call(document.querySelectorAll('.row'),function(c){c.onclick=function(){S.gi=+c.getAttribute('data-i');ok()}});
+ }
+ $('chips').innerHTML=S.pl.map(function(p){return '<span>📱 '+E(p.name)+'</span>'}).join('');
+ $('foot').textContent=S.mode==='sys'?'◀ ▶ elegir · OK entrar · ATRÁS volver':'◀ ▶ elegir · OK jugar · ATRÁS volver';
+ chg();
+}
+function move(d){if(S.mode==='sys'){S.si=(S.si+d+SYS.length)%SYS.length}else if(S.mode==='list'){var n=romsOf(SYS[S.si].k).length;if(n)S.gi=Math.max(0,Math.min(n-1,S.gi+d))}render()}
+function ok(){
+ if(S.loading)return;
+ if(S.mode==='sys'){
+  if(!S.perm){try{Android.askStorage()}catch(e){}return}
+  if(!romsOf(SYS[S.si].k).length){render();return}
+  S.mode='list';S.gi=0;render()
+ }else if(S.mode==='list'){var L=romsOf(SYS[S.si].k);if(L[S.gi])start(L[S.gi])}
+}
+function back(){if(S.mode==='list'){S.mode='sys';render()}else if(S.mode==='play'){location.href='/retro'}else{location.href='/'}}
+
+function showLd(t,s){$('ld').style.display='flex';$('ldt').textContent=t;$('lds').innerHTML=s||''}
+function hideLd(){$('ld').style.display='none'}
+function start(r){
+ var sy=SYS[S.si];S.mode='play';S.loading=true;S.title=r.n;S.run=false;
+ $('menu').style.display='none';$('game').style.display='block';
+ showLd('Cargando '+r.n+'…','Un momento, preparando el emulador');
+ window.EJS_player='#ejs';window.EJS_core=sy.core;
+ window.EJS_gameUrl='/retro/rom/'+encodeURIComponent(r.f)+'?p='+encodeURIComponent(r.p);
+ window.EJS_gameName=r.n;window.EJS_pathtodata='/ejs/';window.EJS_DEBUG_XX=true;window.EJS_startOnLoaded=true;
+ window.EJS_language='es-ES';window.EJS_threads=false;window.EJS_volume=0.9;window.EJS_noAutoFocus=true;
+ window.EJS_defaultOptions={'virtual-gamepad':'disabled'};window.EJS_color='#e1b13b';
+ window.EJS_Buttons={playPause:false,restart:false,mute:false,settings:false,fullscreen:false,saveState:false,loadState:false,screenRecord:false,gamepad:false,cheat:false,volume:false,saveSavFiles:false,loadSavFiles:false,quickSave:false,quickLoad:false,screenshot:false,cacheManager:false,exitEmulation:false,netplay:false,diskButton:false,contextMenuButton:false};
+ window.EJS_onGameStart=function(){S.run=true;S.loading=false;hideLd();chg()};
+ var sc=document.createElement('script');sc.src='/ejs/loader.js';sc.onerror=function(){fail('No se pudo cargar el emulador')};document.head.appendChild(sc);
+ setTimeout(function(){if(!S.run&&S.mode==='play'){fail('El emulador tarda demasiado o no arrancó')}},60000);
+ chg();
+}
+function fail(m){S.loading=false;S.err=m;showLd(m,'Apretá ATRÁS en el control remoto o “Menú” en el celular para volver')}
+
+function hostView(id){var i=S.pl.findIndex(function(p){return p.id===id});
+ var sy=SYS[S.si],L=romsOf(sy.k),cur=S.mode==='sys'?sy.n.replace('<br>',' '):(S.mode==='list'?(L[S.gi]?L[S.gi].n:''):S.title);
+ return JSON.stringify({game:'retro',mode:S.mode,me:i,pad:i<0?-1:Math.min(i,3),cur:cur,sys:sy.k,count:S.mode==='sys'?romsOf(sy.k).length:L.length,idx:S.gi,run:S.run,loading:S.loading,err:S.err,stretch:S.stretch,perm:S.perm,empty:S.roms.length===0,players:S.pl.map(function(p){return p.name})})}
+function hostAct(s){var r={};try{var b=JSON.parse(s),i=S.pl.findIndex(function(p){return p.id===b.id});
+ if(b.t==='join'){var id=Math.random().toString(36).slice(2);S.pl.push({id:id,name:String(b.name||'Jugador').trim().slice(0,12)||'Jugador'});r={id:id}}
+ else if(i<0)r={err:'Jugador desconocido'};
+ else if(b.t==='move')move(+b.d>0?1:-1);
+ else if(b.t==='page')move(+b.d>0?5:-5);
+ else if(b.t==='ok')ok();
+ else if(b.t==='back')back();
+ else if(b.t==='stretch'){S.stretch=!S.stretch;document.body.classList.toggle('str',S.stretch);try{window.dispatchEvent(new Event('resize'))}catch(e){}}
+ else if(b.t==='pad'&&S.mode==='play'&&S.run){try{window.EJS_emulator.gameManager.simulateInput(Math.min(i,3),+b.b,b.v?1:0)}catch(e){}}
+}catch(e){r={err:'Error'}}
+ if(S.mode!=='play')render();else chg();return JSON.stringify(r)}
+
+document.addEventListener('keydown',function(e){if(S.mode==='play')return;
+ var k=e.key,c=e.keyCode;
+ if(k==='ArrowRight'||c===22||k==='ArrowDown'||c===20){move(1);e.preventDefault()}
+ else if(k==='ArrowLeft'||c===21||k==='ArrowUp'||c===19){move(-1);e.preventDefault()}
+ else if(k==='Enter'||c===23||c===66){ok();e.preventDefault()}});
+addEventListener('focus',loadList);
+loadList();setInterval(function(){if(S.mode!=='play')loadList()},3000);render();
+</script></body></html>

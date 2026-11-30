@@ -7,6 +7,8 @@ import android.webkit.WebView
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
@@ -42,8 +44,84 @@ class Relay(private val ctx: Context, private val host: WebView) : NanoHTTPD(300
     /** Se llama desde la página de la TV: vuelve enseguida y envía a los celulares en otro hilo (evita el bloqueo). */
     fun changed() { }
 
+
+    // ---------- Retro: lee las ROMs de la carpeta "Juegos" (en la TV box o en un pendrive) ----------
+    private fun norm(n: String) = n.lowercase().filter { it.isLetterOrDigit() }
+
+    private fun sysByFolder(n: String): String? = when (norm(n)) {
+        "nes", "family", "famicom", "nintendo", "familygame" -> "nes"
+        "snes", "supernintendo", "superfamicom", "supernes" -> "snes"
+        "sega", "mastersystem", "megadrive", "genesis", "segagenesis", "segamegadrive", "segamastersystem", "gamegear" -> "sega"
+        else -> null
+    }
+
+    private fun sysByExt(e: String): String? = when (e.lowercase()) {
+        "nes", "fds", "unf", "unif" -> "nes"
+        "sfc", "smc", "fig", "swc" -> "snes"
+        "sms", "md", "gen", "smd", "gg" -> "sega"
+        else -> null
+    }
+
+    private fun juegosDirs(): List<File> {
+        val out = ArrayList<File>()
+        fun add(parent: File?) {
+            val kids = try { parent?.listFiles() } catch (e: Exception) { null } ?: return
+            kids.firstOrNull { it.isDirectory && it.name.equals("juegos", true) }?.let { out.add(it) }
+        }
+        try { add(android.os.Environment.getExternalStorageDirectory()) } catch (e: Exception) { }
+        try { File("/storage").listFiles()?.forEach { if (it.name != "emulated" && it.name != "self") add(it) } } catch (e: Exception) { }
+        try { ctx.getExternalFilesDir(null)?.let { val d = File(it, "Juegos"); if (d.isDirectory) out.add(d) } } catch (e: Exception) { }
+        return out
+    }
+
+    private class Rom(val sys: String, val name: String, val file: File)
+
+    private fun scanRoms(): List<Rom> {
+        val res = ArrayList<Rom>()
+        val seen = HashSet<String>()
+        fun walk(dir: File, sys: String?, depth: Int) {
+            val kids = try { dir.listFiles() } catch (e: Exception) { null } ?: return
+            for (f in kids.sortedBy { it.name.lowercase() }) {
+                if (f.name.startsWith(".")) continue
+                if (f.isDirectory) { if (depth < 3) walk(f, sysByFolder(f.name) ?: sys, depth + 1); continue }
+                val ext = f.name.substringAfterLast('.', "")
+                val s = if (ext.equals("zip", true) || ext.equals("7z", true)) sys else (sysByExt(ext) ?: if (ext.equals("bin", true)) (if (sys == "sega") "sega" else null) else null)
+                val sy = s ?: continue
+                val key = sy + "/" + f.name.lowercase() + "/" + f.length()
+                if (!seen.add(key)) continue
+                res.add(Rom(sy, f.name.substringBeforeLast('.').replace('_', ' ').trim(), f))
+            }
+        }
+        for (r in juegosDirs()) walk(r, null, 0)
+        return res
+    }
+
+    private fun allowed(f: File): Boolean = try {
+        val c = f.canonicalPath
+        juegosDirs().any { c.startsWith(it.canonicalPath + File.separator) }
+    } catch (e: Exception) { false }
+
+    private fun retroList(): String {
+        val a = JSONArray()
+        for (r in scanRoms()) a.put(JSONObject().put("s", r.sys).put("n", r.name).put("f", r.file.name).put("p", r.file.absolutePath))
+        return JSONObject().put("roms", a).put("dirs", JSONArray(juegosDirs().map { it.absolutePath })).toString()
+    }
+
+    private fun retroRom(s: IHTTPSession): Response {
+        val p = s.parameters["p"]?.firstOrNull() ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "404")
+        val f = File(p)
+        if (!f.isFile || !allowed(f)) return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "404")
+        return newFixedLengthResponse(Response.Status.OK, "application/octet-stream", FileInputStream(f), f.length())
+    }
+
     override fun serve(s: IHTTPSession): Response {
         val p = s.uri
+        if (p == "/retro/list") {
+            val r = newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", retroList())
+            r.addHeader("Cache-Control", "no-store")
+            return r
+        }
+        if (p.startsWith("/retro/rom/")) return retroRom(s)
         if (p == "/state") {
             val id = s.parameters["id"]?.firstOrNull() ?: ""
             val v = unq(js("hostView(${JSONObject.quote(id)})"))
@@ -66,22 +144,27 @@ class Relay(private val ctx: Context, private val host: WebView) : NanoHTTPD(300
             val m = HashMap<String, String>()
             s.parseBody(m)
             val body = m["postData"] ?: "{}"
+            if (body.contains("\"t\":\"pad\"")) {
+                // Botones del joystick Retro: se pasan al emulador sin esperar respuesta (menos retraso)
+                ui.post { host.evaluateJavascript("hostAct(${JSONObject.quote(body)})", null) }
+                return newFixedLengthResponse(Response.Status.OK, "application/json", "{}")
+            }
             val r = unq(js("hostAct(${JSONObject.quote(body)})")) ?: "{\"err\":\"Error\"}"
             return newFixedLengthResponse(Response.Status.OK, "application/json", r)
         }
-        val f = when (p) { "/" -> "home.html"; "/uno" -> "tv-app.html"; "/truco" -> "truco-tv.html"; "/domino" -> "domino-tv.html"; "/impostor" -> "impostor-tv.html"; else -> p.trimStart('/') }
+        val f = when (p) { "/" -> "home.html"; "/uno" -> "tv-app.html"; "/truco" -> "truco-tv.html"; "/domino" -> "domino-tv.html"; "/impostor" -> "impostor-tv.html"; "/retro" -> "retro-tv.html"; else -> p.trimStart('/') }
         if (f == "play.html") {
             val h = ctx.assets.open("www/$f").bufferedReader().readText().replace("</head>", "<link rel=\"stylesheet\" href=\"/skin.css\"></head>")
             return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", h)
         }
-        if (f in setOf("home.html", "tv-app.html", "truco-tv.html", "domino-tv.html", "impostor-tv.html")) {
+        if (f in setOf("home.html", "tv-app.html", "truco-tv.html", "domino-tv.html", "impostor-tv.html", "retro-tv.html")) {
             // Páginas de la TV: se les agrega compat.js, que adapta el CSS para WebView viejos (Chrome < 88)
             val raw = ctx.assets.open("www/$f").bufferedReader().readText()
             val tag = "<script src=\"/compat.js\"></script>"
             val h = if (raw.contains("</head>")) raw.replaceFirst("</head>", tag + "</head>") else tag + raw
             return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", h)
         }
-        val mime = when (f.substringAfterLast('.')) { "html" -> "text/html"; "js" -> "text/javascript"; "css" -> "text/css"; "webp" -> "image/webp"; "jpg" -> "image/jpeg"; "png" -> "image/png"; else -> "application/octet-stream" }
+        val mime = when (f.substringAfterLast('.')) { "html" -> "text/html"; "js" -> "text/javascript"; "css" -> "text/css"; "webp" -> "image/webp"; "jpg" -> "image/jpeg"; "png" -> "image/png"; "json" -> "application/json"; "wasm" -> "application/wasm"; "svg" -> "image/svg+xml"; else -> "application/octet-stream" }
         return try {
             newChunkedResponse(Response.Status.OK, "$mime; charset=utf-8", ctx.assets.open("www/$f"))
         } catch (e: Exception) {

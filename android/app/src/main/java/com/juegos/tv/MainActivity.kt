@@ -32,6 +32,32 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface fun ip(): String = localIp()
         @JavascriptInterface fun changed() { relay?.changed() }
+        @JavascriptInterface fun hasStorage(): Boolean = storageOk()
+        @JavascriptInterface fun askStorage() { runOnUiThread { askStorageInternal() } }
+        @JavascriptInterface fun appDir(): String = (getExternalFilesDir(null)?.absolutePath ?: "") + "/Juegos"
+    }
+
+    /** ¿Puede la app leer la carpeta "Juegos" de la TV box / pendrive? */
+    private fun storageOk(): Boolean =
+        if (Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager()
+        else if (Build.VERSION.SDK_INT >= 23) checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        else true
+
+    @Suppress("DEPRECATION")
+    private fun askStorageInternal() {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName")))
+                } catch (e: Exception) {
+                    startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                }
+            } else if (Build.VERSION.SDK_INT >= 23) {
+                requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE), 77)
+            }
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "Dale permiso de archivos a Juegos TV en Ajustes > Aplicaciones", android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     inner class PhoneBridge {
