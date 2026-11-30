@@ -101,13 +101,13 @@ class MainActivity : Activity() {
         val root = FrameLayout(this)
         root.addView(ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            try { setImageBitmap(BitmapFactory.decodeStream(assets.open("www/bg-tv.jpg"))) } catch (e: Exception) { }
+            try { setImageBitmap(BitmapFactory.decodeStream(assets.open("www/bg-menu.jpg"))) } catch (e: Exception) { }
         }, FrameLayout.LayoutParams(-1, -1))
         val l = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(px(60f), px(40f), px(60f), px(40f))
             gravity = Gravity.CENTER
-            setBackgroundColor(0xB0000000.toInt())
+            setBackgroundColor(0x66000000.toInt())
         }
         val t = TextView(this).apply {
             text = "JUEGOS TV  v" + version()
