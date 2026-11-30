@@ -45,7 +45,7 @@ const SYS=[
  {k:'nes',n:'FAMILY<br>NES',core:'nes',a:'#d8402f',b:'#6d130c'},
  {k:'snes',n:'SUPER<br>NINTENDO',core:'snes',a:'#7b6fd6',b:'#2a2468'},
  {k:'sega',n:'SEGA',core:'segaMD',a:'#2f7fe0',b:'#0e2a63'}];
-const S={mode:'sys',si:0,gi:0,roms:[],dirs:[],pl:[],perm:true,appdir:'',run:false,loading:false,err:'',stretch:false,title:''};
+const S={mode:'sys',si:0,gi:0,roms:[],dirs:[],pl:[],perm:true,appdir:'',run:false,loading:false,err:'',stretch:false,title:'',paused:false};
 const $=id=>document.getElementById(id);
 function romsOf(k){return S.roms.filter(r=>r.s===k)}
 function chg(){try{Android.changed()}catch(e){}}
@@ -113,7 +113,7 @@ function fail(m){S.loading=false;S.err=m;showLd(m,'Apretá ATRÁS en el control 
 
 function hostView(id){var i=S.pl.findIndex(function(p){return p.id===id});
  var sy=SYS[S.si],L=romsOf(sy.k),cur=S.mode==='sys'?sy.n.replace('<br>',' '):(S.mode==='list'?(L[S.gi]?L[S.gi].n:''):S.title);
- return JSON.stringify({game:'retro',mode:S.mode,me:i,pad:i<0?-1:Math.min(i,3),cur:cur,sys:sy.k,count:S.mode==='sys'?romsOf(sy.k).length:L.length,idx:S.gi,run:S.run,loading:S.loading,err:S.err,stretch:S.stretch,perm:S.perm,empty:S.roms.length===0,players:S.pl.map(function(p){return p.name})})}
+ return JSON.stringify({game:'retro',mode:S.mode,me:i,pad:i<0?-1:Math.min(i,3),cur:cur,sys:sy.k,count:S.mode==='sys'?romsOf(sy.k).length:L.length,idx:S.gi,run:S.run,loading:S.loading,err:S.err,stretch:S.stretch,paused:S.paused,perm:S.perm,empty:S.roms.length===0,players:S.pl.map(function(p){return p.name})})}
 function hostAct(s){var r={};try{var b=JSON.parse(s),i=S.pl.findIndex(function(p){return p.id===b.id});
  if(b.t==='join'){var id=Math.random().toString(36).slice(2);S.pl.push({id:id,name:String(b.name||'Jugador').trim().slice(0,12)||'Jugador'});r={id:id}}
  else if(i<0)r={err:'Jugador desconocido'};
@@ -121,6 +121,7 @@ function hostAct(s){var r={};try{var b=JSON.parse(s),i=S.pl.findIndex(function(p
  else if(b.t==='page')move(+b.d>0?5:-5);
  else if(b.t==='ok')ok();
  else if(b.t==='back')back();
+ else if(b.t==='pause'&&S.mode==='play'&&S.run){try{window.EJS_emulator.togglePlaying(true);S.paused=!!window.EJS_emulator.paused}catch(e){}}
  else if(b.t==='stretch'){S.stretch=!S.stretch;document.body.classList.toggle('str',S.stretch);try{window.dispatchEvent(new Event('resize'))}catch(e){}}
  else if(b.t==='pad'&&S.mode==='play'&&S.run){try{window.EJS_emulator.gameManager.simulateInput(Math.min(i,3),+b.b,b.v?1:0)}catch(e){}}
 }catch(e){r={err:'Error'}}
