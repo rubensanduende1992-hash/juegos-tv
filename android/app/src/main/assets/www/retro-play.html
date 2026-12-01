@@ -26,13 +26,13 @@ body{background:#120a05 url(/bg-phone.jpg) center/cover fixed no-repeat;color:#f
 .tab{position:absolute;pointer-events:none;border-radius:99px;border:.5vh solid;background:rgba(0,0,0,.38);color:#fff;font:900 5vh system-ui,Arial,sans-serif;display:flex;align-items:center;justify-content:center;text-shadow:0 0 1vh currentColor}
 #ti{position:absolute;left:0;right:0;bottom:.8%;text-align:center;font-size:3.2vh;color:#fff;text-shadow:0 .2vh .8vh #000,0 0 1.4vh #000;pointer-events:none}#ti b{color:#ffe08a}
 #toast{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(0,0,0,.78);border:.5vh solid #ffe08a;border-radius:3vh;padding:2vh 4vw;font-size:5vh;font-weight:900;color:#ffe08a;display:none;pointer-events:none;white-space:nowrap}
-.sm2{position:absolute;left:0;right:0;bottom:3vh;display:flex;justify-content:center}.sm2 button{margin:0 1.2vw;padding:1.4vh 3vw;font-size:3.6vh;border-radius:2vh;border:.4vh solid #6b4a1a;background:#1a1008;color:#cfd6e6;font-weight:800}
+.sm2{position:absolute;left:0;right:0;bottom:2vh;display:flex;justify-content:center;flex-wrap:wrap}.sm2 button{margin:.6vh .8vw;padding:1.2vh 2vw;font-size:3.2vh;border-radius:2vh;border:.4vh solid #6b4a1a;background:#1a1008;color:#cfd6e6;font-weight:800}
 </style></head><body><div class="shade"></div>
 <div id="rot"><div class="ri">↻</div><b style="font-size:24px">Girá el celular</b><span style="color:#cfd6e6">El control se usa en horizontal</span><button onclick="goLand()">Pantalla completa</button></div>
 <div id="app"><div class="box"><b>Conectando con la TV…</b></div></div>
 <script>
 var $=function(s){return document.querySelector(s)},E=function(s){return String(s).replace(/[&<>"]/g,function(c){return '&#'+c.charCodeAt(0)+';'})};
-try{AndroidPhone.landscape(true)}catch(e){}
+try{AndroidPhone.landscape(true)}catch(e){}try{AndroidPhone.fullscreen(true)}catch(e){}
 function goLand(){var e=document.documentElement;try{(e.requestFullscreen||e.webkitRequestFullscreen).call(e);setTimeout(function(){try{screen.orientation.lock('landscape')}catch(x){}},300)}catch(x){}}
 var id=sessionStorage.retro_cid||'',name=localStorage.juegostv_name||'',s=null,last='',joining=false,view='',held={},q=Promise.resolve(),exitArm=0;
 function post(b){b.id=id;return fetch('/act',{method:'POST',body:JSON.stringify(b)}).then(function(r){return r.json()})}
@@ -48,13 +48,13 @@ function show(){var A=$('#app');
  view='menu';releaseAll();
  var list=s.mode==='list';
  var msg=(!s.perm&&s.empty)?'Mirá la TV: falta el permiso o subí juegos por Wi-Fi':(s.empty?'No hay juegos: mirá la TV':'');
- A.innerHTML='<div class="m"><button class="mb" onclick="mv(-1)">◀</button><div class="mc"><div class="t">'+(list?'ELEGÍ EL JUEGO':'ELEGÍ LA CONSOLA')+'</div><div class="n">'+E(s.cur||'—')+'</div><div class="c">'+(msg?E(msg):(list?(s.idx+1)+' / '+s.count:s.count+' juegos'))+'</div><button class="ok" onclick="ok()">OK</button><div class="sm">'+(list?'<button onclick="pg(-1)">▲ 5</button><button onclick="pg(1)">▼ 5</button>':'')+'<button onclick="bk()">Volver</button></div></div><button class="mb" onclick="mv(1)">▶</button></div><div class="sm2"><button onclick="skinSw()">Estilo: '+SK[SKIN].nm+'</button><button onclick="strt()">Pantalla: '+(s.stretch?'completa':'normal')+'</button></div>'}
+ A.innerHTML='<div class="m"><button class="mb" onclick="mv(-1)">◀</button><div class="mc"><div class="t">'+(list?'ELEGÍ EL JUEGO':'ELEGÍ LA CONSOLA')+'</div><div class="n">'+E(s.cur||'—')+'</div><div class="c">'+(msg?E(msg):(list?(s.idx+1)+' / '+s.count:s.count+' juegos'))+'</div><button class="ok" onclick="ok()">OK</button><div class="sm">'+(list?'<button onclick="pg(-1)">▲ 5</button><button onclick="pg(1)">▼ 5</button>':'')+'<button onclick="bk()">Volver</button></div></div><button class="mb" onclick="mv(1)">▶</button></div><div class="sm2"><button onclick="otro()">＋ Otro jugador</button><button onclick="skinSw()">Estilo: '+SK[SKIN].nm+'</button><button onclick="fitSw()">Imagen: '+(FIT==='f'?'llena la pantalla':'proporcional')+'</button><button onclick="strt()">TV: '+(s.stretch?'pantalla completa':'normal')+'</button></div>'}
 function setName(){var v=$('#nm').value.trim();if(!v)return;name=v;localStorage.juegostv_name=v;last='';poll()}
 var buzz=function(){try{navigator.vibrate(25)}catch(e){}};
 function mv(d){buzz();post({t:'move',d:d}).then(poll)}function pg(d){buzz();post({t:'page',d:d}).then(poll)}function ok(){buzz();post({t:'ok'}).then(poll)}function bk(){buzz();post({t:'back'}).then(function(){setTimeout(poll,400)})}
 
 /* joystick con imagen */
-var IW=1672,IH=941,SKIN=localStorage.retro_skin==='2'?'2':'1';
+var IW=1672,IH=941,SKIN=localStorage.retro_skin==='2'?'2':'1',FIT=localStorage.retro_fit==='p'?'p':'f',fsTried=0;
 var SK={
  '1':{img:'/pad/skin1.jpg',col:'#ff5fb0',nm:'gatito rosa',
   z:{HOME:[238,105,108,72],PAUSA:[500,105,108,72],SELEC:[1183,105,108,72],START:[1448,105,108,72],L:[735,62,95,48],R:[935,62,95,48]},
@@ -77,7 +77,7 @@ function buildPad(){
  pd.addEventListener('pointerdown',pdn);pd.addEventListener('pointermove',pmv);pd.addEventListener('pointerup',pup);pd.addEventListener('pointercancel',pup);
  pd.addEventListener('contextmenu',function(e){e.preventDefault()});
 }
-function layout(){var pd=$('#pd');if(!pd)return;var W=innerWidth,H=innerHeight,w=Math.min(W,H*IW/IH),h=w*IH/IW;pd.style.width=w+'px';pd.style.height=h+'px';pd.style.left=((W-w)/2)+'px';pd.style.top=((H-h)/2)+'px'}
+function layout(){var pd=$('#pd');if(!pd)return;var W=innerWidth,H=innerHeight,w,h;if(FIT==='f'){w=W;h=H}else{w=Math.min(W,H*IW/IH);h=w*IH/IW}pd.style.width=w+'px';pd.style.height=h+'px';pd.style.left=((W-w)/2)+'px';pd.style.top=((H-h)/2)+'px'}
 addEventListener('resize',layout);
 function hl(k,on){var e=document.querySelector('[data-h="'+k+'"]');if(e)e.style.display=on?'block':'none'}
 function press(b,on,key){var n=cnt[b]||0;if(on){cnt[b]=n+1;if(n===0){sendPad(b,1);held[b]=1}}else{if(n>0){cnt[b]=n-1;if(n===1){sendPad(b,0);delete held[b]}}}if(key)hl(key,on&&true)}
@@ -90,7 +90,7 @@ function hit(x,y){var K=SK[SKIN],k,best=null,bd=9;
 function dirsAt(x,y){var d=SK[SKIN].d,dx=x-d.c[0],dy=y-d.c[1],m=Math.sqrt(dx*dx+dy*dy),o={};if(m<32)return o;
  if(dx>m*.38)o.rt=1;if(dx<-m*.38)o.l=1;if(dy>m*.38)o.dn=1;if(dy<-m*.38)o.u=1;return o}
 function setDirs(st,nd){for(var k in DIRB){var was=!!st.dirs[k],now=!!nd[k];if(now&&!was)press(DIRB[k],true,k);if(!now&&was)press(DIRB[k],false,k)}st.dirs=nd}
-function pdn(e){e.preventDefault();var p=pos(e),k=hit(p[0],p[1]);if(!k)return;try{$('#pd').setPointerCapture(e.pointerId)}catch(x){}
+function pdn(e){e.preventDefault();if(!fsTried){fsTried=1;try{var de=document.documentElement;(de.requestFullscreen||de.webkitRequestFullscreen).call(de)}catch(x){}}var p=pos(e),k=hit(p[0],p[1]);if(!k)return;try{$('#pd').setPointerCapture(e.pointerId)}catch(x){}
  var st=ptr[e.pointerId]={k:k,dirs:{}};buzz();
  if(k==='D')setDirs(st,dirsAt(p[0],p[1]));
  else if(MAP[k]!==undefined)press(MAP[k],true,k);
@@ -103,6 +103,9 @@ function releaseAll(){for(var b in held){sendPad(+b,0)}held={};cnt={};ptr={};doc
 function toast(t,ms){var e=$('#toast');if(!e)return;e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none'},ms||1800)}
 function doExit(){var n=Date.now();if(n-exitArm<2500){exitArm=0;releaseAll();post({t:'back'});view='';return}exitArm=n;toast('Tocá HOME de nuevo para salir',2300)}
 function skinSw(){SKIN=SKIN==='1'?'2':'1';localStorage.retro_skin=SKIN;last='';if(s)show()}
+function fitSw(){FIT=FIT==='f'?'p':'f';localStorage.retro_fit=FIT;last='';if(s)show()}
+function otro(){buzz();post({t:'conn'}).then(function(){toast2('Mirá la TV: aparece el QR para el otro celular')})}
+function toast2(t){var e=document.createElement('div');e.className='box';e.style.cssText='top:20%;font-size:4vh;padding:2vh 3vw';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},3500)}
 function strt(){buzz();post({t:'stretch'}).then(poll)}
 document.addEventListener('visibilitychange',function(){if(document.hidden)releaseAll()});
 document.addEventListener('contextmenu',function(e){e.preventDefault()});

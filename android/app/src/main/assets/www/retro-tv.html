@@ -1,6 +1,8 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no"><title>Retro</title>
 <script>window.onerror=function(m,u,l,c){var d=document.getElementById("err");if(!d){d=document.createElement("pre");d.id="err";d.style.cssText="position:fixed;left:0;top:0;right:0;z-index:99;margin:0;padding:16px;background:#b00020;color:#fff;font:24px monospace;white-space:pre-wrap";(document.body||document.documentElement).appendChild(d)}d.textContent+=m+" ("+String(u||"").split("/").pop()+":"+l+":"+c+")\n"}</script>
-<script>var LOG=[];(function(){['log','warn','error','info'].forEach(function(k){var o=console[k];console[k]=function(){try{var m=Array.prototype.slice.call(arguments).map(function(x){try{return typeof x==='object'?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(' ').slice(0,150);LOG.push((k==='log'||k==='info'?'':k.toUpperCase()+': ')+m);if(LOG.length>8)LOG.shift();var d=document.getElementById('dbg');if(d)d.textContent=LOG.join('\n')}catch(e){}return o.apply(console,arguments)}});addEventListener('unhandledrejection',function(e){console.error('Promesa:',e.reason&&e.reason.message||e.reason)})})()</script>
+<script>var LOG=[],UT=0,SV=0;(function(){['log','warn','error','info'].forEach(function(k){var o=console[k];console[k]=function(){try{var m=Array.prototype.slice.call(arguments).map(function(x){try{return typeof x==='object'?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(' ').slice(0,150);LOG.push((k==='log'||k==='info'?'':k.toUpperCase()+': ')+m);if(LOG.length>8)LOG.shift();
+if(!UT)UT=setTimeout(function(){UT=0;var d=document.getElementById('dbg');if(d)d.textContent=LOG.join('\n')},250);
+if(!SV)SV=setTimeout(function(){SV=0;try{localStorage.retro_log=JSON.stringify(LOG)}catch(e){}},400)}catch(e){}return o.apply(console,arguments)}});addEventListener('unhandledrejection',function(e){console.error('Promesa:',e.reason&&e.reason.message||e.reason)})})()</script>
 <style>
 *{box-sizing:border-box}html,body{height:100%;margin:0;background:#000;overflow:hidden;font-family:system-ui,Arial,sans-serif;color:#fff}
 html{font-size:16px}
@@ -39,15 +41,16 @@ body.str #ejs canvas{width:100%!important;height:100%!important}
 #conn .u{position:absolute;left:6%;right:6%;bottom:11%;text-align:center;font:700 2.2rem/1.35 system-ui,Arial,sans-serif;color:#cfe3ff}
 #conn .u b{color:#ffe08a}
 #conn .k{position:absolute;left:0;right:0;bottom:4%;text-align:center;font:700 2rem system-ui,Arial,sans-serif;color:#ffe9b0}
+#prev{position:absolute;left:1.5%;bottom:15%;width:62%;display:none;background:rgba(60,0,10,.8);border:.15rem solid #e0505a;border-radius:1rem;padding:.6rem 1rem;font:1.35rem/1.25 monospace;color:#ffd0d4;white-space:pre-wrap;text-align:left}
 #hint{position:absolute;right:2%;bottom:3%;font:700 1.9rem system-ui,Arial,sans-serif;background:rgba(0,0,0,.55);border:.15rem solid #c9962e;border-radius:99px;padding:.3rem 1.3rem;color:#ffe9b0;cursor:pointer}
 </style></head><body>
 <div id="menu"><div class="sh"></div><div class="in">
 <div class="ttl" id="ttl">RETRO</div><div class="sub" id="sub"></div>
 <div id="cards"></div><div id="list"></div><div id="msg"></div>
-<div id="chips"></div><div id="foot"></div><div id="hint" onclick="showConn()">📱 Conectar celular</div>
+<div id="prev"></div><div id="chips"></div><div id="foot"></div><div id="hint" onclick="showConn()">📱 Conectar celular</div>
 </div></div>
-<div id="conn"><div class="h">📱 Conectá tu celular</div><div class="qs"><div class="qp" id="q1"></div><div class="qp" id="q2"></div></div>
-<div class="u" id="cu"></div><div class="k">Cuando se conecte el primer celular, esta pantalla se cierra sola · OK para cerrarla</div></div>
+<div id="conn"><div class="h" id="ch">📱 Conectá tu celular</div><div class="qs"><div class="qp" id="q1"></div><div class="qp" id="q2"></div></div>
+<div class="u" id="cu"></div><div class="k">Se cierra sola cuando se conecta el celular · OK para cerrarla</div></div>
 <div id="game"><div id="ejs"></div></div>
 <div id="ld"><span id="ldt">Cargando…</span><small id="lds"></small><pre id="dbg"></pre></div>
 <script src="/qr.js"></script><script>
@@ -60,13 +63,15 @@ const SYS=[
  {k:'sega',n:'SEGA',core:'segaMD',a:'#2f7fe0',b:'#0e2a63'}];
 const S={mode:'sys',si:0,gi:0,roms:[],dirs:[],pl:[],perm:true,appdir:'',run:false,loading:false,err:'',stretch:false,title:'',paused:false};
 const $=id=>document.getElementById(id);
+function prune(){var n=Date.now(),b=S.pl.length;S.pl=S.pl.filter(function(p){return n-p.seen<15000});return S.pl.length!==b}
+function slotFree(){for(var k=0;k<4;k++){if(!S.pl.some(function(p){return p.slot===k}))return k}return -1}
 function romsOf(k){return S.roms.filter(r=>r.s===k)}
 function chg(){try{Android.changed()}catch(e){}}
 var IPH='127.0.0.1';try{IPH=Android.ip()}catch(e){}var HOST=IPH+':3000';
 function qr(x){try{var q=new __QR.QRCode(-1,__QR.ECL.M);q.addData(x);q.make();var n=q.getModuleCount(),m=3,d='';for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+m)+','+(r+m)+'h1v1h-1z';return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(n+2*m)+' '+(n+2*m)+'" shape-rendering="crispEdges" style="background:#fff;border-radius:.6rem"><path d="'+d+'" fill="#000"/></svg>'}catch(e){return ''}}
-function showConn(){S.dis=false;S.force=true;render()}
+function showConn(){S.dis=false;S.force=true;S.connN=S.pl.length;render()}
 function connOpen(){return S.mode!=='play'&&(S.force||(S.pl.length===0&&!S.dis))}
-function drawConn(){var o=connOpen();$('conn').style.display=o?'block':'none';if(o&&!S.qd){S.qd=1;$('q1').innerHTML=qr('unotv://'+HOST+'/sala?g=home')+'<b>Con la app</b><small>escaneá este código</small>';$('q2').innerHTML=qr('http://'+HOST+'/control.html')+'<b>Sin la app</b><small>'+E(HOST)+'/control.html</small>';$('cu').innerHTML='Pasar juegos por Wi-Fi: abrí en el celular o la PC <b>http://'+E(HOST)+'/subir</b>'}}
+function drawConn(){var o=connOpen();$('ch').textContent=S.pl.length?'📱 Conectá otro celular (jugador '+(S.pl.length+1)+')':'📱 Conectá tu celular';$('conn').style.display=o?'block':'none';if(o&&!S.qd){S.qd=1;$('q1').innerHTML=qr('unotv://'+HOST+'/sala?g=retro')+'<b>Con la app</b><small>escaneá este código</small>';$('q2').innerHTML=qr('http://'+HOST+'/retro-play.html')+'<b>Sin la app</b><small>'+E(HOST)+'/retro-play.html</small>';$('cu').innerHTML='Pasar juegos por Wi-Fi: abrí en el celular o la PC <b>http://'+E(HOST)+'/subir</b>'}}
 
 function loadList(){
  try{S.perm=Android.hasStorage();S.appdir=Android.appDir()}catch(e){}
@@ -75,7 +80,7 @@ function loadList(){
 }
 function render(){
  if(S.mode==='play'){return}
- if(S.pl.length>0)S.force=false;
+ prune();if(S.force&&S.pl.length>(S.connN||0))S.force=false;
  drawConn();$('hint').style.display=S.mode==='play'?'none':'block';
  var sy=SYS[S.si],L=romsOf(sy.k),empty=S.roms.length===0;
  $('cards').style.display=S.mode==='sys'?'flex':'none';
@@ -97,7 +102,7 @@ function render(){
   $('list').innerHTML=h;
   Array.prototype.forEach.call(document.querySelectorAll('.row'),function(c){c.onclick=function(){S.gi=+c.getAttribute('data-i');ok()}});
  }
- $('chips').innerHTML=S.pl.map(function(p){return '<span>📱 '+E(p.name)+'</span>'}).join('');
+ $('chips').innerHTML=S.pl.map(function(p){return '<span>📱 J'+(p.slot+1)+' · '+E(p.name)+'</span>'}).join('');
  $('foot').textContent=S.mode==='sys'?'◀ ▶ elegir · OK entrar · ATRÁS volver':'◀ ▶ elegir · OK jugar · ATRÁS volver';
  chg();
 }
@@ -111,7 +116,7 @@ function ok(){
   S.mode='list';S.gi=0;render()
  }else if(S.mode==='list'){var L=romsOf(SYS[S.si].k);if(L[S.gi])start(L[S.gi])}
 }
-function back(){if(S.mode==='list'){S.mode='sys';render()}else if(S.mode==='play'){location.href='/retro'}else{location.href='/'}}
+function back(){try{localStorage.removeItem('retro_play')}catch(e){}if(S.mode==='list'){S.mode='sys';render()}else if(S.mode==='play'){location.href='/retro'}else{location.href='/'}}
 
 function showLd(t,s){$('ld').style.display='flex';$('ldt').textContent=t;$('lds').innerHTML=s||''}
 function hideLd(){$('ld').style.display='none'}
@@ -119,25 +124,27 @@ function wasmNuevo(){try{return WebAssembly.validate(new Uint8Array([0,97,115,10
 function start(r){
  var sy=SYS[S.si];S.mode='play';S.loading=true;S.title=r.n;S.run=false;
  $('menu').style.display='none';$('conn').style.display='none';$('game').style.display='block';
- showLd('Cargando '+r.n+'…','Un momento, preparando el emulador');
+ var ua=(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'?';try{localStorage.retro_play=r.n}catch(e){}try{localStorage.removeItem('retro_log')}catch(e){}
+ showLd('Cargando '+r.n+'…','Navegador interno: Chrome '+ua+' · RAM: '+(navigator.deviceMemory||'?')+' GB · modo: '+(wasmNuevo()?'moderno':'compatible'));
  window.EJS_player='#ejs';window.EJS_core=sy.core;
  window.EJS_gameUrl='/retro/rom/'+encodeURIComponent(r.f)+'?p='+encodeURIComponent(r.p);
  window.EJS_gameName=r.n;window.EJS_pathtodata='/ejs/';window.EJS_DEBUG_XX=true;window.EJS_startOnLoaded=true;
  window.EJS_forceLegacyCores=!wasmNuevo();window.EJS_language='es-ES';window.EJS_threads=false;window.EJS_volume=0.9;window.EJS_noAutoFocus=true;
  window.EJS_defaultOptions={'virtual-gamepad':'disabled'};window.EJS_color='#e1b13b';
  window.EJS_Buttons={playPause:false,restart:false,mute:false,settings:false,fullscreen:false,saveState:false,loadState:false,screenRecord:false,gamepad:false,cheat:false,volume:false,saveSavFiles:false,loadSavFiles:false,quickSave:false,quickLoad:false,screenshot:false,cacheManager:false,exitEmulation:false,netplay:false,diskButton:false,contextMenuButton:false};
- window.EJS_onGameStart=function(){S.run=true;S.loading=false;hideLd();chg()};
+ window.EJS_onGameStart=function(){try{localStorage.removeItem('retro_play')}catch(e){}S.run=true;S.loading=false;hideLd();chg()};
  var sc=document.createElement('script');sc.src='/ejs/loader.js';sc.onerror=function(){fail('No se pudo cargar el emulador')};document.head.appendChild(sc);
  setTimeout(function(){if(!S.run&&S.mode==='play'){fail('El emulador tarda demasiado o no arrancó')}},60000);
  chg();
 }
 function fail(m){S.loading=false;S.err=m;showLd(m,'Apretá ATRÁS en el control remoto o “Menú” en el celular para volver');var d=$('dbg');if(d)d.textContent=LOG.join('\n')}
 
-function hostView(id){var i=S.pl.findIndex(function(p){return p.id===id});
+function hostView(id){prune();var i=S.pl.findIndex(function(p){return p.id===id});if(i>=0)S.pl[i].seen=Date.now();
  var sy=SYS[S.si],L=romsOf(sy.k),cur=S.mode==='sys'?sy.n.replace('<br>',' '):(S.mode==='list'?(L[S.gi]?L[S.gi].n:''):S.title);
- return JSON.stringify({game:'retro',mode:S.mode,me:i,pad:i<0?-1:Math.min(i,3),cur:cur,sys:sy.k,count:S.mode==='sys'?romsOf(sy.k).length:L.length,idx:S.gi,run:S.run,loading:S.loading,err:S.err,stretch:S.stretch,paused:S.paused,perm:S.perm,empty:S.roms.length===0,players:S.pl.map(function(p){return p.name})})}
-function hostAct(s){var r={};try{var b=JSON.parse(s),i=S.pl.findIndex(function(p){return p.id===b.id});
- if(b.t==='join'){var id=Math.random().toString(36).slice(2);S.pl.push({id:id,name:String(b.name||'Jugador').trim().slice(0,12)||'Jugador'});r={id:id}}
+ return JSON.stringify({game:'retro',mode:S.mode,me:i,pad:i<0?-1:S.pl[i].slot,cur:cur,sys:sy.k,count:S.mode==='sys'?romsOf(sy.k).length:L.length,idx:S.gi,run:S.run,loading:S.loading,err:S.err,stretch:S.stretch,paused:S.paused,perm:S.perm,empty:S.roms.length===0,players:S.pl.map(function(p){return p.name})})}
+function hostAct(s){var r={};try{var b=JSON.parse(s);prune();var i=S.pl.findIndex(function(p){return p.id===b.id});if(i>=0)S.pl[i].seen=Date.now();
+ if(b.t==='join'){var sl=slotFree();if(sl<0)r={err:'Ya hay 4 jugadores'};else{var id=Math.random().toString(36).slice(2);S.pl.push({id:id,name:String(b.name||'Jugador').trim().slice(0,12)||'Jugador',slot:sl,seen:Date.now()});r={id:id}}}
+ else if(b.t==='conn'&&i>=0){S.dis=false;S.force=true;S.connN=S.pl.length}
  else if(i<0)r={err:'Jugador desconocido'};
  else if(b.t==='move')move(+b.d>0?1:-1);
  else if(b.t==='page')move(+b.d>0?5:-5);
@@ -145,7 +152,7 @@ function hostAct(s){var r={};try{var b=JSON.parse(s),i=S.pl.findIndex(function(p
  else if(b.t==='back')back();
  else if(b.t==='pause'&&S.mode==='play'&&S.run){try{window.EJS_emulator.togglePlaying(true);S.paused=!!window.EJS_emulator.paused}catch(e){}}
  else if(b.t==='stretch'){S.stretch=!S.stretch;document.body.classList.toggle('str',S.stretch);try{window.dispatchEvent(new Event('resize'))}catch(e){}}
- else if(b.t==='pad'&&S.mode==='play'&&S.run){try{window.EJS_emulator.gameManager.simulateInput(Math.min(i,3),+b.b,b.v?1:0)}catch(e){}}
+ else if(b.t==='pad'&&S.mode==='play'&&S.run){try{window.EJS_emulator.gameManager.simulateInput(S.pl[i].slot,+b.b,b.v?1:0)}catch(e){}}
 }catch(e){r={err:'Error'}}
  if(S.mode!=='play')render();else chg();return JSON.stringify(r)}
 
@@ -155,5 +162,6 @@ document.addEventListener('keydown',function(e){if(S.mode==='play')return;
  else if(k==='ArrowLeft'||c===21||k==='ArrowUp'||c===19){move(-1);e.preventDefault()}
  else if(k==='Enter'||c===23||c===66){ok();e.preventDefault()}});
 addEventListener('focus',loadList);
+try{var pp=localStorage.retro_play;if(pp){var pl=JSON.parse(localStorage.retro_log||'[]');$('prev').textContent='La última vez no terminó de cargar: '+pp+'\n'+pl.slice(-6).join('\n');$('prev').style.display='block';localStorage.removeItem('retro_play')}}catch(e){}
 loadList();setInterval(function(){if(S.mode!=='play')loadList()},3000);render();
 </script></body></html>

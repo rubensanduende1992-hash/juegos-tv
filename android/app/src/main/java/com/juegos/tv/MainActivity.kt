@@ -62,6 +62,18 @@ class MainActivity : Activity() {
 
     inner class PhoneBridge {
         @Suppress("DEPRECATION")
+        @JavascriptInterface fun fullscreen(on: Boolean) {
+            runOnUiThread {
+                try {
+                    if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.also { it.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
+                    window.decorView.systemUiVisibility = if (on)
+                        (android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+                    else android.view.View.SYSTEM_UI_FLAG_VISIBLE
+                } catch (e: Exception) { }
+            }
+        }
+        @Suppress("DEPRECATION")
         @JavascriptInterface fun landscape(on: Boolean) {
             runOnUiThread {
                 if (on) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -87,12 +99,12 @@ class MainActivity : Activity() {
         val u = try { android.net.Uri.parse(text ?: return false) } catch (e: Exception) { return false }
         val host = u.host ?: return false
         val pth = u.path ?: ""
-        val ok = u.scheme == "unotv" || (u.scheme == "http" && (pth.startsWith("/play") || pth.startsWith("/truco-play") || pth.startsWith("/domino-play") || pth.startsWith("/impostor-play") || pth.startsWith("/control")))
+        val ok = u.scheme == "unotv" || (u.scheme == "http" && (pth.startsWith("/play") || pth.startsWith("/truco-play") || pth.startsWith("/domino-play") || pth.startsWith("/impostor-play") || pth.startsWith("/retro-play") || pth.startsWith("/control")))
         if (!ok) return false
         val port = if (u.port > 0) u.port else 3000
         val code = u.getQueryParameter("c") ?: ""
         val g = u.getQueryParameter("g")
-        val page = if (g == "impostor" || pth.startsWith("/impostor-play")) "impostor-play.html" else if (g == "domino" || pth.startsWith("/domino-play")) "domino-play.html" else if (g == "truco" || pth.startsWith("/truco-play")) "truco-play.html" else if (g == "home" || pth.startsWith("/control")) "control.html" else "play.html"
+        val page = if (g == "retro" || pth.startsWith("/retro-play")) "retro-play.html" else if (g == "impostor" || pth.startsWith("/impostor-play")) "impostor-play.html" else if (g == "domino" || pth.startsWith("/domino-play")) "domino-play.html" else if (g == "truco" || pth.startsWith("/truco-play")) "truco-play.html" else if (g == "home" || pth.startsWith("/control")) "control.html" else "play.html"
         openPhone("http://$host:$port/$page" + if (code.isNotEmpty()) "?c=$code" else "")
         return true
     }
@@ -178,6 +190,17 @@ class MainActivity : Activity() {
         w.settings.mediaPlaybackRequiresUserGesture = false
         w.setBackgroundColor(0xFF0E1117.toInt())
         w.webViewClient = object : WebViewClient() {
+            override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean {
+                // El motor web se cerró (casi siempre por poca memoria): volvemos a la pantalla principal en vez de cerrar la app
+                runOnUiThread {
+                    android.widget.Toast.makeText(this@MainActivity, "El navegador interno se cerró (poca memoria). Volviendo al menú…", android.widget.Toast.LENGTH_LONG).show()
+                    try { relay?.stop() } catch (e: Exception) { }
+                    relay = null
+                    try { (v.parent as? android.view.ViewGroup)?.removeView(v); v.destroy() } catch (e: Exception) { }
+                    menu()
+                }
+                return true
+            }
             override fun onReceivedError(v: WebView, req: WebResourceRequest, err: WebResourceError) {
                 if (req.isForMainFrame) v.loadDataWithBaseURL(null,
                     "<body style='background:#0e1117;color:#fff;font:20px sans-serif;padding:24px'><h2>No se pudo abrir la sala</h2><p>${err.description}</p><p>Revisá que la TV tenga la app abierta en Modo TV y que estén en la misma Wi-Fi. Apretá Atrás para volver al menú.</p><p><a style='color:#6ec1ff' href='${req.url}'>Reintentar</a></p></body>",
