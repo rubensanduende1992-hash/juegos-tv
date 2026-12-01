@@ -1,5 +1,6 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no"><title>Retro</title>
 <script>window.onerror=function(m,u,l,c){var d=document.getElementById("err");if(!d){d=document.createElement("pre");d.id="err";d.style.cssText="position:fixed;left:0;top:0;right:0;z-index:99;margin:0;padding:16px;background:#b00020;color:#fff;font:24px monospace;white-space:pre-wrap";(document.body||document.documentElement).appendChild(d)}d.textContent+=m+" ("+String(u||"").split("/").pop()+":"+l+":"+c+")\n"}</script>
+<script>var LOG=[];(function(){['log','warn','error','info'].forEach(function(k){var o=console[k];console[k]=function(){try{var m=Array.prototype.slice.call(arguments).map(function(x){try{return typeof x==='object'?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(' ').slice(0,150);LOG.push((k==='log'||k==='info'?'':k.toUpperCase()+': ')+m);if(LOG.length>8)LOG.shift();var d=document.getElementById('dbg');if(d)d.textContent=LOG.join('\n')}catch(e){}return o.apply(console,arguments)}});addEventListener('unhandledrejection',function(e){console.error('Promesa:',e.reason&&e.reason.message||e.reason)})})()</script>
 <style>
 *{box-sizing:border-box}html,body{height:100%;margin:0;background:#000;overflow:hidden;font-family:system-ui,Arial,sans-serif;color:#fff}
 html{font-size:16px}
@@ -29,15 +30,27 @@ body.str #ejs canvas{width:100%!important;height:100%!important}
 .ejs_menu_bar,.ejs_virtualGamepad_parent{display:none!important}
 #ld{position:fixed;left:0;right:0;top:0;bottom:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,.78);color:#ffe08a;font:900 4rem system-ui,Arial,sans-serif;text-align:center;z-index:5}
 #ld small{display:block;margin-top:1.4rem;color:#fff;font:600 2.2rem/1.3 system-ui,Arial,sans-serif;max-width:80%}
+#dbg{position:absolute;left:2%;right:2%;bottom:2%;font:1.5rem/1.25 monospace;color:#9fe;text-align:left;white-space:pre-wrap;max-height:34%;overflow:hidden;opacity:.9}
+#conn{position:fixed;left:0;top:0;width:100%;height:100%;background:rgba(5,8,18,.9);z-index:4;display:none}
+#conn .h{position:absolute;left:0;right:0;top:5%;text-align:center;font:900 4rem system-ui,Arial,sans-serif;color:#ffe08a}
+#conn .qs{position:absolute;left:0;right:0;top:19%;display:flex;justify-content:center}
+.qp{width:27rem;margin:0 2.4rem;text-align:center;background:rgba(20,10,4,.8);border:.3rem solid #c9962e;border-radius:1.6rem;padding:1.2rem 1rem}
+.qp svg{width:100%;height:auto;display:block}.qp b{display:block;font:800 2.4rem system-ui,Arial,sans-serif;margin-top:.6rem}.qp small{display:block;font:600 1.7rem system-ui,Arial,sans-serif;opacity:.85;word-break:break-all}
+#conn .u{position:absolute;left:6%;right:6%;bottom:11%;text-align:center;font:700 2.2rem/1.35 system-ui,Arial,sans-serif;color:#cfe3ff}
+#conn .u b{color:#ffe08a}
+#conn .k{position:absolute;left:0;right:0;bottom:4%;text-align:center;font:700 2rem system-ui,Arial,sans-serif;color:#ffe9b0}
+#hint{position:absolute;right:2%;bottom:3%;font:700 1.9rem system-ui,Arial,sans-serif;background:rgba(0,0,0,.55);border:.15rem solid #c9962e;border-radius:99px;padding:.3rem 1.3rem;color:#ffe9b0;cursor:pointer}
 </style></head><body>
 <div id="menu"><div class="sh"></div><div class="in">
 <div class="ttl" id="ttl">RETRO</div><div class="sub" id="sub"></div>
 <div id="cards"></div><div id="list"></div><div id="msg"></div>
-<div id="chips"></div><div id="foot"></div>
+<div id="chips"></div><div id="foot"></div><div id="hint" onclick="showConn()">📱 Conectar celular</div>
 </div></div>
+<div id="conn"><div class="h">📱 Conectá tu celular</div><div class="qs"><div class="qp" id="q1"></div><div class="qp" id="q2"></div></div>
+<div class="u" id="cu"></div><div class="k">Cuando se conecte el primer celular, esta pantalla se cierra sola · OK para cerrarla</div></div>
 <div id="game"><div id="ejs"></div></div>
-<div id="ld"><span id="ldt">Cargando…</span><small id="lds"></small></div>
-<script>
+<div id="ld"><span id="ldt">Cargando…</span><small id="lds"></small><pre id="dbg"></pre></div>
+<script src="/qr.js"></script><script>
 function fit(){document.documentElement.style.fontSize=(Math.min(innerWidth,innerHeight*16/9)/100)+'px'}
 addEventListener('resize',fit);fit();setTimeout(fit,300);
 const E=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -49,6 +62,11 @@ const S={mode:'sys',si:0,gi:0,roms:[],dirs:[],pl:[],perm:true,appdir:'',run:fals
 const $=id=>document.getElementById(id);
 function romsOf(k){return S.roms.filter(r=>r.s===k)}
 function chg(){try{Android.changed()}catch(e){}}
+var IPH='127.0.0.1';try{IPH=Android.ip()}catch(e){}var HOST=IPH+':3000';
+function qr(x){try{var q=new __QR.QRCode(-1,__QR.ECL.M);q.addData(x);q.make();var n=q.getModuleCount(),m=3,d='';for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+m)+','+(r+m)+'h1v1h-1z';return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(n+2*m)+' '+(n+2*m)+'" shape-rendering="crispEdges" style="background:#fff;border-radius:.6rem"><path d="'+d+'" fill="#000"/></svg>'}catch(e){return ''}}
+function showConn(){S.dis=false;S.force=true;render()}
+function connOpen(){return S.mode!=='play'&&(S.force||(S.pl.length===0&&!S.dis))}
+function drawConn(){var o=connOpen();$('conn').style.display=o?'block':'none';if(o&&!S.qd){S.qd=1;$('q1').innerHTML=qr('unotv://'+HOST+'/sala?g=home')+'<b>Con la app</b><small>escaneá este código</small>';$('q2').innerHTML=qr('http://'+HOST+'/control.html')+'<b>Sin la app</b><small>'+E(HOST)+'/control.html</small>';$('cu').innerHTML='Pasar juegos por Wi-Fi: abrí en el celular o la PC <b>http://'+E(HOST)+'/subir</b>'}}
 
 function loadList(){
  try{S.perm=Android.hasStorage();S.appdir=Android.appDir()}catch(e){}
@@ -57,14 +75,16 @@ function loadList(){
 }
 function render(){
  if(S.mode==='play'){return}
+ if(S.pl.length>0)S.force=false;
+ drawConn();$('hint').style.display=S.mode==='play'?'none':'block';
  var sy=SYS[S.si],L=romsOf(sy.k),empty=S.roms.length===0;
  $('cards').style.display=S.mode==='sys'?'flex':'none';
  $('list').style.display=S.mode==='list'?'block':'none';
  $('ttl').textContent=S.mode==='list'?sy.n.replace('<br>',' '):'RETRO';
  $('sub').textContent=S.mode==='sys'?'ELEGÍ LA CONSOLA':(L.length?(S.gi+1)+' / '+L.length:'');
  var msg='';
- if(!S.perm)msg='Falta el permiso para leer la carpeta <b>Juegos</b>.<small>Apretá OK y activá “Permitir acceso a todos los archivos” para Juegos TV.</small>';
- else if(empty)msg='No encontré juegos todavía.<small>Copiá la carpeta <b>Juegos</b> (con las subcarpetas NES, SNES y Sega) a la memoria de la TV box, o conectá el pendrive.'+(S.appdir?'<br>También sirve: '+E(S.appdir):'')+'</small>';
+ if(!S.perm&&empty)msg='Falta el permiso para leer la carpeta <b>Juegos</b>.<small>Apretá OK y activá “Permitir acceso a todos los archivos” para Juegos TV.<br>O pasá los juegos por Wi-Fi: <b>http://'+E(HOST)+'/subir</b></small>';
+ else if(empty)msg='No encontré juegos todavía.<small>Copiá la carpeta <b>Juegos</b> (con las subcarpetas NES, SNES y Sega) a la memoria de la TV box, o conectá el pendrive.'+'<br>O pasalos por Wi-Fi: <b>http://'+E(HOST)+'/subir</b>'+(S.appdir?'<br>Carpeta de la app: '+E(S.appdir):'')+'</small>';
  else if(S.mode==='list'&&!L.length)msg='No hay juegos de esta consola.';
  $('msg').innerHTML=msg;$('msg').style.display=msg&&S.mode==='sys'||(msg&&S.mode==='list')?'block':'none';
  if(S.mode==='sys'){
@@ -84,8 +104,9 @@ function render(){
 function move(d){if(S.mode==='sys'){S.si=(S.si+d+SYS.length)%SYS.length}else if(S.mode==='list'){var n=romsOf(SYS[S.si].k).length;if(n)S.gi=Math.max(0,Math.min(n-1,S.gi+d))}render()}
 function ok(){
  if(S.loading)return;
+ if(connOpen()){S.dis=true;S.force=false;render();return}
  if(S.mode==='sys'){
-  if(!S.perm){try{Android.askStorage()}catch(e){}return}
+  if(!S.perm&&S.roms.length===0){try{Android.askStorage()}catch(e){}return}
   if(!romsOf(SYS[S.si].k).length){render();return}
   S.mode='list';S.gi=0;render()
  }else if(S.mode==='list'){var L=romsOf(SYS[S.si].k);if(L[S.gi])start(L[S.gi])}
@@ -94,14 +115,15 @@ function back(){if(S.mode==='list'){S.mode='sys';render()}else if(S.mode==='play
 
 function showLd(t,s){$('ld').style.display='flex';$('ldt').textContent=t;$('lds').innerHTML=s||''}
 function hideLd(){$('ld').style.display='none'}
+function wasmNuevo(){try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,5,3,1,0,1,10,14,1,12,0,65,0,65,0,65,0,252,10,0,0,11]))&&WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,10,11,1,9,0,67,0,0,0,0,252,0,11]))}catch(e){return false}}
 function start(r){
  var sy=SYS[S.si];S.mode='play';S.loading=true;S.title=r.n;S.run=false;
- $('menu').style.display='none';$('game').style.display='block';
+ $('menu').style.display='none';$('conn').style.display='none';$('game').style.display='block';
  showLd('Cargando '+r.n+'…','Un momento, preparando el emulador');
  window.EJS_player='#ejs';window.EJS_core=sy.core;
  window.EJS_gameUrl='/retro/rom/'+encodeURIComponent(r.f)+'?p='+encodeURIComponent(r.p);
  window.EJS_gameName=r.n;window.EJS_pathtodata='/ejs/';window.EJS_DEBUG_XX=true;window.EJS_startOnLoaded=true;
- window.EJS_language='es-ES';window.EJS_threads=false;window.EJS_volume=0.9;window.EJS_noAutoFocus=true;
+ window.EJS_forceLegacyCores=!wasmNuevo();window.EJS_language='es-ES';window.EJS_threads=false;window.EJS_volume=0.9;window.EJS_noAutoFocus=true;
  window.EJS_defaultOptions={'virtual-gamepad':'disabled'};window.EJS_color='#e1b13b';
  window.EJS_Buttons={playPause:false,restart:false,mute:false,settings:false,fullscreen:false,saveState:false,loadState:false,screenRecord:false,gamepad:false,cheat:false,volume:false,saveSavFiles:false,loadSavFiles:false,quickSave:false,quickLoad:false,screenshot:false,cacheManager:false,exitEmulation:false,netplay:false,diskButton:false,contextMenuButton:false};
  window.EJS_onGameStart=function(){S.run=true;S.loading=false;hideLd();chg()};
@@ -109,7 +131,7 @@ function start(r){
  setTimeout(function(){if(!S.run&&S.mode==='play'){fail('El emulador tarda demasiado o no arrancó')}},60000);
  chg();
 }
-function fail(m){S.loading=false;S.err=m;showLd(m,'Apretá ATRÁS en el control remoto o “Menú” en el celular para volver')}
+function fail(m){S.loading=false;S.err=m;showLd(m,'Apretá ATRÁS en el control remoto o “Menú” en el celular para volver');var d=$('dbg');if(d)d.textContent=LOG.join('\n')}
 
 function hostView(id){var i=S.pl.findIndex(function(p){return p.id===id});
  var sy=SYS[S.si],L=romsOf(sy.k),cur=S.mode==='sys'?sy.n.replace('<br>',' '):(S.mode==='list'?(L[S.gi]?L[S.gi].n:''):S.title);

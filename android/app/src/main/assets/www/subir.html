@@ -1,0 +1,35 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Subir juegos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#120a05;color:#fff;font-family:system-ui,Arial,sans-serif;padding:18px;max-width:640px;margin:auto}
+h1{font-size:26px;color:#ffe08a;margin:6px 0 4px}p{color:#cfd6e6;line-height:1.4;margin:6px 0 14px}
+label{display:block;font-weight:700;margin:14px 0 6px;color:#ffe9b0}
+select,button{width:100%;padding:14px;font-size:18px;border-radius:12px;border:2px solid #6b4a1a;background:#1a1008;color:#fff}
+input[type=file]{width:100%;padding:12px;font-size:16px;border-radius:12px;border:2px dashed #c9962e;background:#1a1008;color:#fff}
+button{background:linear-gradient(#ffd96a,#d9981a);color:#2a1600;font-weight:900;border:0;margin-top:16px}
+button:disabled{opacity:.5}
+.it{margin:8px 0;padding:10px 12px;border-radius:10px;background:#1c1209;border:1px solid #3a2a18;font-size:15px;word-break:break-all}
+.ok{border-color:#3fbf5f}.er{border-color:#e0505a;color:#ffb3b8}
+.bar{height:6px;background:#3a2a18;border-radius:3px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#ffd96a}
+small{color:#9aa4b8}
+</style></head><body>
+<h1>Subir juegos a la TV</h1>
+<p>Elegí los archivos de tu celular o PC y se guardan en la TV por Wi-Fi. Tienen que estar en la misma red.</p>
+<label>Consola</label>
+<select id="sys"><option value="auto">Automática (por el tipo de archivo)</option><option value="nes">Family / NES</option><option value="snes">Super Nintendo</option><option value="sega">Sega</option></select>
+<small>Para los .zip hay que elegir la consola. Para .nes, .sfc, .smc, .md, .sms o .gen alcanza con “Automática”.</small>
+<label>Archivos</label>
+<input id="f" type="file" multiple>
+<button id="go" onclick="go()">Subir</button>
+<div id="out"></div>
+<script>
+var q=[],busy=false;
+function add(name){var d=document.createElement('div');d.className='it';d.innerHTML='<span></span><div class="bar"><i></i></div>';d.firstChild.textContent=name;document.getElementById('out').appendChild(d);return d}
+function go(){var fs=document.getElementById('f').files;if(!fs.length||busy)return;busy=true;document.getElementById('go').disabled=true;
+ var arr=Array.prototype.slice.call(fs),i=0,sys=document.getElementById('sys').value;
+ (function next(){if(i>=arr.length){busy=false;document.getElementById('go').disabled=false;return}
+  var f=arr[i++],d=add(f.name),x=new XMLHttpRequest(),fd=new FormData();fd.append('sys',sys);fd.append('f',f,f.name);
+  x.open('POST','/subir/up');x.upload.onprogress=function(e){if(e.lengthComputable)d.querySelector('i').style.width=Math.round(e.loaded/e.total*100)+'%'};
+  x.onload=function(){var j={};try{j=JSON.parse(x.responseText)}catch(e){}d.className='it '+(j.ok?'ok':'er');d.firstChild.textContent=(j.ok?'✔ ':'✘ ')+f.name+' — '+(j.msg||'error');next()};
+  x.onerror=function(){d.className='it er';d.firstChild.textContent='✘ '+f.name+' — no se pudo conectar con la TV';next()};
+  x.send(fd)})()}
+</script></body></html>

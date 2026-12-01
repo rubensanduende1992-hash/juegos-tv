@@ -107,6 +107,36 @@ class Relay(private val ctx: Context, private val host: WebView) : NanoHTTPD(300
         return JSONObject().put("roms", a).put("dirs", JSONArray(juegosDirs().map { it.absolutePath })).toString()
     }
 
+
+    // ---------- Subir juegos por Wi-Fi (desde el navegador del celular o la PC) ----------
+    private fun retroUpload(s: IHTTPSession): Response {
+        fun json(ok: Boolean, msg: String) = newFixedLengthResponse(
+            if (ok) Response.Status.OK else Response.Status.BAD_REQUEST, "application/json; charset=utf-8",
+            JSONObject().put("ok", ok).put("msg", msg).toString())
+        val files = HashMap<String, String>()
+        try { s.parseBody(files) } catch (e: Exception) { return json(false, "No se pudo recibir el archivo") }
+        val tmp = files["f"] ?: return json(false, "No llegó ningún archivo")
+        val orig = s.parameters["f"]?.firstOrNull() ?: "juego"
+        val name = File(orig.replace('\\', '/')).name.replace(Regex("[^\\p{L}\\p{N} ._()\\[\\]'+,&!-]"), "_").trim().take(120)
+        if (name.isEmpty() || name.startsWith(".")) return json(false, "Nombre de archivo no válido")
+        val ext = name.substringAfterLast('.', "").lowercase()
+        val pick = (s.parameters["sys"]?.firstOrNull() ?: "auto").lowercase()
+        val sys = when (pick) { "nes", "snes", "sega" -> pick; else -> sysByExt(ext) }
+        val isImg = ext == "jpg" || ext == "jpeg" || ext == "png"
+        val isPack = ext == "zip" || ext == "7z"
+        if (sys == null) return json(false, if (isPack || isImg) "Elegí la consola para este archivo" else "Formato no reconocido: .$ext")
+        if (sysByExt(ext) == null && !isPack && !isImg && !(ext == "bin" && sys == "sega")) return json(false, "Formato no válido: .$ext")
+        val folder = when (sys) { "nes" -> "NES"; "snes" -> "SNES"; else -> "Sega" }
+        val base = ctx.getExternalFilesDir(null) ?: return json(false, "No hay almacenamiento disponible")
+        val dir = File(base, "Juegos/$folder")
+        dir.mkdirs()
+        return try {
+            File(tmp).copyTo(File(dir, name), overwrite = true)
+            try { File(tmp).delete() } catch (e: Exception) { }
+            json(true, "$folder/$name")
+        } catch (e: Exception) { json(false, "No se pudo guardar: ${e.message}") }
+    }
+
     private fun retroRom(s: IHTTPSession): Response {
         val p = s.parameters["p"]?.firstOrNull() ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "404")
         val f = File(p)
@@ -122,6 +152,7 @@ class Relay(private val ctx: Context, private val host: WebView) : NanoHTTPD(300
             return r
         }
         if (p.startsWith("/retro/rom/")) return retroRom(s)
+        if (p == "/subir/up" && s.method == Method.POST) return retroUpload(s)
         if (p == "/state") {
             val id = s.parameters["id"]?.firstOrNull() ?: ""
             val v = unq(js("hostView(${JSONObject.quote(id)})"))
@@ -152,7 +183,7 @@ class Relay(private val ctx: Context, private val host: WebView) : NanoHTTPD(300
             val r = unq(js("hostAct(${JSONObject.quote(body)})")) ?: "{\"err\":\"Error\"}"
             return newFixedLengthResponse(Response.Status.OK, "application/json", r)
         }
-        val f = when (p) { "/" -> "home.html"; "/uno" -> "tv-app.html"; "/truco" -> "truco-tv.html"; "/domino" -> "domino-tv.html"; "/impostor" -> "impostor-tv.html"; "/retro" -> "retro-tv.html"; else -> p.trimStart('/') }
+        val f = when (p) { "/" -> "home.html"; "/uno" -> "tv-app.html"; "/truco" -> "truco-tv.html"; "/domino" -> "domino-tv.html"; "/impostor" -> "impostor-tv.html"; "/retro" -> "retro-tv.html"; "/subir" -> "subir.html"; else -> p.trimStart('/') }
         if (f == "play.html") {
             val h = ctx.assets.open("www/$f").bufferedReader().readText().replace("</head>", "<link rel=\"stylesheet\" href=\"/skin.css\"></head>")
             return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", h)

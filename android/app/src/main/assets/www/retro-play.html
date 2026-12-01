@@ -47,7 +47,7 @@ function show(){var A=$('#app');
  if(s.mode==='play'){if(view!=='pad'){view='pad';buildPad()}var t=$('#ti');if(t)t.innerHTML='Jugador '+(s.pad+1)+' · <b>'+E(s.cur)+'</b>'+(s.err?' · '+E(s.err):(s.run?(s.paused?' · PAUSA':''):' · cargando…'));return}
  view='menu';releaseAll();
  var list=s.mode==='list';
- var msg=!s.perm?'Dale permiso en la TV (OK)':(s.empty?'Copiá la carpeta Juegos a la TV box':'');
+ var msg=(!s.perm&&s.empty)?'Mirá la TV: falta el permiso o subí juegos por Wi-Fi':(s.empty?'No hay juegos: mirá la TV':'');
  A.innerHTML='<div class="m"><button class="mb" onclick="mv(-1)">◀</button><div class="mc"><div class="t">'+(list?'ELEGÍ EL JUEGO':'ELEGÍ LA CONSOLA')+'</div><div class="n">'+E(s.cur||'—')+'</div><div class="c">'+(msg?E(msg):(list?(s.idx+1)+' / '+s.count:s.count+' juegos'))+'</div><button class="ok" onclick="ok()">OK</button><div class="sm">'+(list?'<button onclick="pg(-1)">▲ 5</button><button onclick="pg(1)">▼ 5</button>':'')+'<button onclick="bk()">Volver</button></div></div><button class="mb" onclick="mv(1)">▶</button></div><div class="sm2"><button onclick="skinSw()">Estilo: '+SK[SKIN].nm+'</button><button onclick="strt()">Pantalla: '+(s.stretch?'completa':'normal')+'</button></div>'}
 function setName(){var v=$('#nm').value.trim();if(!v)return;name=v;localStorage.juegostv_name=v;last='';poll()}
 var buzz=function(){try{navigator.vibrate(25)}catch(e){}};
