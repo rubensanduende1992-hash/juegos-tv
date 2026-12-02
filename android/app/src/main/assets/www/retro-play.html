@@ -56,7 +56,7 @@ function ui(){var inf=$('#info'),op=$('#opts'),ti=$('#ti');if(!inf||!s)return;
  var list=s.mode==='list',msg=(!s.perm&&s.empty)?'Mirá la TV: falta el permiso o subí juegos por Wi-Fi':(s.empty?'No hay juegos: mirá la TV':'');
  ti.style.display='none';inf.style.display='block';op.style.display='flex';
  inf.innerHTML='<div class="t">'+(list?'ELEGÍ EL JUEGO':'ELEGÍ LA CONSOLA')+'</div><div class="n">'+E(s.cur||'—')+'</div><div class="c">'+(msg?E(msg):(list?(s.idx+1)+' / '+s.count:s.count+' juegos'))+'</div><div class="h">Cruz: elegir · A: entrar · B: volver</div>';
- op.innerHTML='<button onclick="otro()">＋ Otro jugador</button><button onclick="skinSw()">Estilo: '+SK[SKIN].nm+'</button><button onclick="fitSw()">Imagen: '+(FIT==='f'?'llena la pantalla':'proporcional')+'</button><button onclick="strt()">TV: '+(s.stretch?'pantalla completa':'normal')+'</button>'}
+ op.innerHTML='<button onclick="otro()">＋ Otro jugador</button><button onclick="skinSw()">Estilo: '+SK[SKIN].nm+'</button><button onclick="fitSw()">Imagen: '+(FIT==='f'?'llena la pantalla':'proporcional')+'</button>'+(s.native?'':'<button onclick="strt()">TV: '+(s.stretch?'pantalla completa':'normal')+'</button>')}
 function setName(){var v=$('#nm').value.trim();if(!v)return;name=v;localStorage.juegostv_name=v;last='';poll()}
 var buzz=function(){try{navigator.vibrate(25)}catch(e){}};
 function mv(d){buzz();post({t:'move',d:d}).then(poll)}function pg(d){buzz();post({t:'page',d:d}).then(poll)}function ok(){buzz();post({t:'ok'}).then(poll)}function bk(){buzz();post({t:'back'}).then(function(){setTimeout(poll,400)})}

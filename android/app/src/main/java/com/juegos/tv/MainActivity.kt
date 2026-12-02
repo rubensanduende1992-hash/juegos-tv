@@ -28,6 +28,8 @@ class MainActivity : Activity() {
     private var relay: Relay? = null
     private var inWeb = false
     private var curWeb: WebView? = null
+    private var rootFrame: FrameLayout? = null
+    private var retro: RetroPlayer? = null
 
     inner class Bridge {
         @JavascriptInterface fun ip(): String = localIp()
@@ -35,6 +37,39 @@ class MainActivity : Activity() {
         @JavascriptInterface fun hasStorage(): Boolean = storageOk()
         @JavascriptInterface fun askStorage() { runOnUiThread { askStorageInternal() } }
         @JavascriptInterface fun appDir(): String = (getExternalFilesDir(null)?.absolutePath ?: "") + "/Juegos"
+
+        // ---- Emulador nativo (Retro) ----
+        @JavascriptInterface fun retroNative(): Boolean = true
+
+        @JavascriptInterface fun retroStart(core: String, path: String): Boolean {
+            if (RetroPlayer.coreLib(core) == null || !java.io.File(path).isFile) return false
+            runOnUiThread {
+                try {
+                    val rf = rootFrame
+                    if (rf == null) {
+                        jsCall("retroEvent('error','No se pudo abrir el emulador')")
+                    } else {
+                        val rp = retro ?: RetroPlayer(
+                            this@MainActivity, rf,
+                            { jsCall("retroEvent('ready','')") },
+                            { msg -> jsCall("retroEvent('exit'," + org.json.JSONObject.quote(msg ?: "") + ")") }
+                        ).also { retro = it }
+                        if (!rp.start(core, path)) jsCall("retroEvent('error','No se pudo abrir el juego')")
+                    }
+                } catch (e: Throwable) {
+                    jsCall("retroEvent('error','Falló el emulador nativo')")
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface fun retroStop() { runOnUiThread { try { retro?.stop(true) } catch (e: Throwable) { } } }
+        @JavascriptInterface fun retroPad(slot: Int, button: Int, value: Int) { retro?.pad(slot, button, value != 0) }
+        @JavascriptInterface fun retroPause() { runOnUiThread { try { retro?.togglePause() } catch (e: Throwable) { } } }
+    }
+
+    private fun jsCall(code: String) {
+        runOnUiThread { try { curWeb?.evaluateJavascript(code, null) } catch (e: Exception) { } }
     }
 
     /** ¿Puede la app leer la carpeta "Juegos" de la TV box / pendrive? */
@@ -121,6 +156,9 @@ class MainActivity : Activity() {
     private fun version(): Int = try { packageManager.getPackageInfo(packageName, 0).versionCode } catch (e: Exception) { 0 }
 
     private fun menu() {
+        try { retro?.stop(false) } catch (e: Throwable) { }
+        retro = null
+        rootFrame = null
         inWeb = false
         val dm = resources.displayMetrics
         // Todo el menú se mide contra el tamaño real de la pantalla (1920 px de ancho = 1.0),
@@ -209,7 +247,10 @@ class MainActivity : Activity() {
         }
         inWeb = true
         curWeb = w
-        setContentView(w)
+        val f = FrameLayout(this)
+        f.addView(w, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        rootFrame = f
+        setContentView(f)
         return w
     }
 
@@ -242,6 +283,12 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
+        val rp = retro
+        if (rp != null && rp.active) {
+            rp.stop(true)
+            jsCall("retroEvent('exit','')")
+            return
+        }
         if (inWeb) {
             val path = try { android.net.Uri.parse(curWeb?.url ?: "").path ?: "/" } catch (e: Exception) { "/" }
             if (relay != null && path != "/" && path != "") { curWeb?.loadUrl("http://127.0.0.1:3000/"); return }
@@ -251,5 +298,7 @@ class MainActivity : Activity() {
         } else super.onBackPressed()
     }
 
-    override fun onDestroy() { relay?.stop(); super.onDestroy() }
+    override fun onPause() { super.onPause(); try { retro?.onHostPause() } catch (e: Throwable) { } }
+    override fun onResume() { super.onResume(); try { retro?.onHostResume() } catch (e: Throwable) { } }
+    override fun onDestroy() { try { retro?.stop(false) } catch (e: Throwable) { }; relay?.stop(); super.onDestroy() }
 }

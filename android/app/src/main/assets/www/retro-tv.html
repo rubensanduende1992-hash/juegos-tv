@@ -69,6 +69,7 @@ function prune(){var n=Date.now(),b=S.pl.length;S.pl=S.pl.filter(function(p){ret
 function slotFree(){for(var k=0;k<4;k++){if(!S.pl.some(function(p){return p.slot===k}))return k}return -1}
 function romsOf(k){return S.roms.filter(r=>r.s===k)}
 function chg(){try{Android.changed()}catch(e){}}
+var NATIVE=false;try{NATIVE=!!(window.Android&&Android.retroNative&&Android.retroNative())}catch(e){}
 var IPH='127.0.0.1';try{IPH=Android.ip()}catch(e){}var HOST=IPH+':3000';
 function qr(x){try{var q=new __QR.QRCode(-1,__QR.ECL.M);q.addData(x);q.make();var n=q.getModuleCount(),m=3,d='';for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+m)+','+(r+m)+'h1v1h-1z';return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(n+2*m)+' '+(n+2*m)+'" shape-rendering="crispEdges" style="background:#fff;border-radius:.6rem"><path d="'+d+'" fill="#000"/></svg>'}catch(e){return ''}}
 function showConn(){S.dis=false;S.force=true;S.connN=S.pl.length;render()}
@@ -118,13 +119,21 @@ function ok(){
   S.mode='list';S.gi=0;render()
  }else if(S.mode==='list'){var L=romsOf(SYS[S.si].k);if(L[S.gi])start(L[S.gi])}
 }
-function back(){try{localStorage.removeItem('retro_play')}catch(e){}if(S.mode==='list'){S.mode='sys';render()}else if(S.mode==='play'){location.href='/retro'}else{location.href='/'}}
+function back(){try{localStorage.removeItem('retro_play')}catch(e){}if(S.mode==='list'){S.mode='sys';render()}else if(S.mode==='play'){if(S.nat){try{Android.retroStop()}catch(e){}retroEvent('exit','')}else{location.href='/retro'}}else{location.href='/'}}
 
 function showLd(t,s){$('ld').style.display='flex';$('ldt').textContent=t;$('lds').innerHTML=s||''}
 function hideLd(){$('ld').style.display='none'}
 function wasmNuevo(){try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,5,3,1,0,1,10,14,1,12,0,65,0,65,0,65,0,252,10,0,0,11]))&&WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,10,11,1,9,0,67,0,0,0,0,252,0,11]))}catch(e){return false}}
+function retroEvent(k,msg){
+ if(k==='ready'){S.run=true;S.loading=false;chg();return}
+ S.mode='list';S.run=false;S.loading=false;S.paused=false;S.nat=false;S.err='';
+ $('menu').style.display='block';
+ if(msg){var p=$('prev');p.textContent=msg;p.style.display='block';setTimeout(function(){p.style.display='none'},9000)}
+ render();chg()}
 function start(r){
- var sy=SYS[S.si];S.mode='play';S.loading=true;S.title=r.n;S.run=false;
+ var sy=SYS[S.si];
+ if(NATIVE){var okN=false;try{okN=Android.retroStart(sy.k,r.p)}catch(e){}
+  if(okN){S.mode='play';S.loading=true;S.nat=true;S.title=r.n;S.run=false;S.err='';S.paused=false;$('menu').style.display='none';$('conn').style.display='none';chg();return}}S.mode='play';S.loading=true;S.title=r.n;S.run=false;
  $('menu').style.display='none';$('conn').style.display='none';$('game').style.display='block';
  var ua=(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'?';try{localStorage.retro_play=r.n}catch(e){}try{localStorage.removeItem('retro_log')}catch(e){}
  showLd('Cargando '+r.n+'…','Navegador interno: Chrome '+ua+' · RAM: '+(navigator.deviceMemory||'?')+' GB · modo: '+(wasmNuevo()?'moderno':'compatible'));
@@ -145,7 +154,7 @@ function fail(m){S.loading=false;S.err=m;showLd(m,'Apretá ATRÁS en el control 
 
 function hostView(id){prune();var i=S.pl.findIndex(function(p){return p.id===id});if(i>=0)S.pl[i].seen=Date.now();
  var sy=SYS[S.si],L=romsOf(sy.k),cur=S.mode==='sys'?sy.n.replace('<br>',' '):(S.mode==='list'?(L[S.gi]?L[S.gi].n:''):S.title);
- return JSON.stringify({game:'retro',mode:S.mode,me:i,pad:i<0?-1:S.pl[i].slot,cur:cur,sys:sy.k,count:S.mode==='sys'?romsOf(sy.k).length:L.length,idx:S.gi,run:S.run,loading:S.loading,err:S.err,stretch:S.stretch,paused:S.paused,perm:S.perm,empty:S.roms.length===0,players:S.pl.map(function(p){return p.name})})}
+ return JSON.stringify({game:'retro',mode:S.mode,me:i,pad:i<0?-1:S.pl[i].slot,cur:cur,sys:sy.k,count:S.mode==='sys'?romsOf(sy.k).length:L.length,idx:S.gi,run:S.run,loading:S.loading,err:S.err,stretch:S.stretch,paused:S.paused,native:NATIVE,perm:S.perm,empty:S.roms.length===0,players:S.pl.map(function(p){return p.name})})}
 function hostAct(s){var r={};try{var b=JSON.parse(s);prune();var i=S.pl.findIndex(function(p){return p.id===b.id});if(i>=0)S.pl[i].seen=Date.now();
  if(b.t==='join'){var sl=slotFree();if(sl<0)r={err:'Ya hay 4 jugadores'};else{var id=Math.random().toString(36).slice(2);S.pl.push({id:id,name:String(b.name||'Jugador').trim().slice(0,12)||'Jugador',slot:sl,seen:Date.now()});r={id:id}}}
  else if(b.t==='conn'&&i>=0){S.dis=false;S.force=true;S.connN=S.pl.length}
@@ -154,9 +163,9 @@ function hostAct(s){var r={};try{var b=JSON.parse(s);prune();var i=S.pl.findInde
  else if(b.t==='page')move(+b.d>0?5:-5);
  else if(b.t==='ok')ok();
  else if(b.t==='back')back();
- else if(b.t==='pause'&&S.mode==='play'&&S.run){try{window.EJS_emulator.togglePlaying(true);S.paused=!!window.EJS_emulator.paused}catch(e){}}
+ else if(b.t==='pause'&&S.mode==='play'&&S.run){if(S.nat){try{Android.retroPause();S.paused=!S.paused}catch(e){}}else{try{window.EJS_emulator.togglePlaying(true);S.paused=!!window.EJS_emulator.paused}catch(e){}}}
  else if(b.t==='stretch'){S.stretch=!S.stretch;document.body.classList.toggle('str',S.stretch);try{window.dispatchEvent(new Event('resize'))}catch(e){}}
- else if(b.t==='pad'&&S.mode==='play'&&S.run){try{window.EJS_emulator.gameManager.simulateInput(S.pl[i].slot,+b.b,b.v?1:0)}catch(e){}}
+ else if(b.t==='pad'&&S.mode==='play'&&S.run){if(S.nat){try{Android.retroPad(S.pl[i].slot,+b.b,b.v?1:0)}catch(e){}}else{try{window.EJS_emulator.gameManager.simulateInput(S.pl[i].slot,+b.b,b.v?1:0)}catch(e){}}}
 }catch(e){r={err:'Error'}}
  if(S.mode!=='play')render();else chg();return JSON.stringify(r)}
 
