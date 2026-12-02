@@ -3,6 +3,7 @@
 <script>var LOG=[],UT=0,SV=0;(function(){['log','warn','error','info'].forEach(function(k){var o=console[k];console[k]=function(){try{var m=Array.prototype.slice.call(arguments).map(function(x){try{return typeof x==='object'?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(' ').slice(0,150);LOG.push((k==='log'||k==='info'?'':k.toUpperCase()+': ')+m);if(LOG.length>8)LOG.shift();
 if(!UT)UT=setTimeout(function(){UT=0;var d=document.getElementById('dbg');if(d)d.textContent=LOG.join('\n')},250);
 if(!SV)SV=setTimeout(function(){SV=0;try{localStorage.retro_log=JSON.stringify(LOG)}catch(e){}},400)}catch(e){}return o.apply(console,arguments)}});addEventListener('unhandledrejection',function(e){console.error('Promesa:',e.reason&&e.reason.message||e.reason)})})()</script>
+<script>window.__ac=[];(function(){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;function W(o){var c=o?new AC(o):new AC();window.__ac.push(c);return c}W.prototype=AC.prototype;window.AudioContext=W;window.webkitAudioContext=W;setInterval(function(){window.__ac.forEach(function(c){try{if(c.state==='suspended')c.resume()}catch(e){}})},1000)})()</script>
 <style>
 *{box-sizing:border-box}html,body{height:100%;margin:0;background:#000;overflow:hidden;font-family:system-ui,Arial,sans-serif;color:#fff}
 html{font-size:16px}
@@ -32,6 +33,7 @@ body.str #ejs canvas{width:100%!important;height:100%!important}
 .ejs_menu_bar,.ejs_virtualGamepad_parent{display:none!important}
 #ld{position:fixed;left:0;right:0;top:0;bottom:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,.78);color:#ffe08a;font:900 4rem system-ui,Arial,sans-serif;text-align:center;z-index:5}
 #ld small{display:block;margin-top:1.4rem;color:#fff;font:600 2.2rem/1.3 system-ui,Arial,sans-serif;max-width:80%}
+#fps{position:fixed;left:1%;top:1%;z-index:7;display:none;font:700 1.6rem monospace;color:#8f8;background:rgba(0,0,0,.6);padding:.2rem .8rem;border-radius:.6rem}
 #dbg{position:absolute;left:2%;right:2%;bottom:2%;font:1.5rem/1.25 monospace;color:#9fe;text-align:left;white-space:pre-wrap;max-height:34%;overflow:hidden;opacity:.9}
 #conn{position:fixed;left:0;top:0;width:100%;height:100%;background:rgba(5,8,18,.9);z-index:4;display:none}
 #conn .h{position:absolute;left:0;right:0;top:5%;text-align:center;font:900 4rem system-ui,Arial,sans-serif;color:#ffe08a}
@@ -52,7 +54,7 @@ body.str #ejs canvas{width:100%!important;height:100%!important}
 <div id="conn"><div class="h" id="ch">📱 Conectá tu celular</div><div class="qs"><div class="qp" id="q1"></div><div class="qp" id="q2"></div></div>
 <div class="u" id="cu"></div><div class="k">Se cierra sola cuando se conecta el celular · OK para cerrarla</div></div>
 <div id="game"><div id="ejs"></div></div>
-<div id="ld"><span id="ldt">Cargando…</span><small id="lds"></small><pre id="dbg"></pre></div>
+<div id="ld"><span id="ldt">Cargando…</span><small id="lds"></small><pre id="dbg"></pre></div><div id="fps"></div>
 <script src="/qr.js"></script><script>
 function fit(){document.documentElement.style.fontSize=(Math.min(innerWidth,innerHeight*16/9)/100)+'px'}
 addEventListener('resize',fit);fit();setTimeout(fit,300);
@@ -128,15 +130,17 @@ function start(r){
  showLd('Cargando '+r.n+'…','Navegador interno: Chrome '+ua+' · RAM: '+(navigator.deviceMemory||'?')+' GB · modo: '+(wasmNuevo()?'moderno':'compatible'));
  window.EJS_player='#ejs';window.EJS_core=sy.core;
  window.EJS_gameUrl='/retro/rom/'+encodeURIComponent(r.f)+'?p='+encodeURIComponent(r.p);
- window.EJS_gameName=r.n;window.EJS_pathtodata='/ejs/';window.EJS_DEBUG_XX=true;window.EJS_startOnLoaded=true;
+ window.EJS_gameName=r.n;window.EJS_pathtodata='/ejs/';window.EJS_DEBUG_XX=false;window.EJS_startOnLoaded=true;
  window.EJS_forceLegacyCores=!wasmNuevo();window.EJS_language='es-ES';window.EJS_threads=false;window.EJS_volume=0.9;window.EJS_noAutoFocus=true;
  window.EJS_defaultOptions={'virtual-gamepad':'disabled'};window.EJS_color='#e1b13b';
  window.EJS_Buttons={playPause:false,restart:false,mute:false,settings:false,fullscreen:false,saveState:false,loadState:false,screenRecord:false,gamepad:false,cheat:false,volume:false,saveSavFiles:false,loadSavFiles:false,quickSave:false,quickLoad:false,screenshot:false,cacheManager:false,exitEmulation:false,netplay:false,diskButton:false,contextMenuButton:false};
- window.EJS_onGameStart=function(){try{localStorage.removeItem('retro_play')}catch(e){}S.run=true;S.loading=false;hideLd();chg()};
+ window.EJS_onGameStart=function(){fpsOn();clearInterval(S.pIv);try{localStorage.removeItem('retro_play')}catch(e){}S.run=true;S.loading=false;hideLd();chg()};
+ S.info=$('lds').textContent;S.pIv=setInterval(function(){var e=document.querySelector('#ejs .ejs_loading_text');if(e&&S.loading)$('lds').innerHTML=E(S.info)+'<br>'+E(e.innerText||'')},500);
  var sc=document.createElement('script');sc.src='/ejs/loader.js';sc.onerror=function(){fail('No se pudo cargar el emulador')};document.head.appendChild(sc);
  setTimeout(function(){if(!S.run&&S.mode==='play'){fail('El emulador tarda demasiado o no arrancó')}},60000);
  chg();
 }
+function fpsOn(){var n=0,t0=Date.now(),s0=Date.now(),el=$('fps');el.style.display='block';(function f(){n++;if(S.mode==='play')requestAnimationFrame(f)})();var iv=setInterval(function(){var d=(Date.now()-t0)/1000,ac=window.__ac||[],st=ac.length?ac[ac.length-1].state:'sin audio';el.textContent='FPS '+Math.round(n/d)+' · audio: '+st;n=0;t0=Date.now();if(Date.now()-s0>30000){clearInterval(iv);el.style.display='none'}},1000)}
 function fail(m){S.loading=false;S.err=m;showLd(m,'Apretá ATRÁS en el control remoto o “Menú” en el celular para volver');var d=$('dbg');if(d)d.textContent=LOG.join('\n')}
 
 function hostView(id){prune();var i=S.pl.findIndex(function(p){return p.id===id});if(i>=0)S.pl[i].seen=Date.now();
