@@ -52,7 +52,8 @@ class MainActivity : Activity() {
                         val rp = retro ?: RetroPlayer(
                             this@MainActivity, rf,
                             { jsCall("retroEvent('ready','')") },
-                            { msg -> jsCall("retroEvent('exit'," + org.json.JSONObject.quote(msg ?: "") + ")") }
+                            { msg -> jsCall("retroEvent('exit'," + org.json.JSONObject.quote(msg ?: "") + ")") },
+                            { st -> jsCall("retroEvent('status'," + org.json.JSONObject.quote(st) + ")") }
                         ).also { retro = it }
                         if (!rp.start(core, path)) jsCall("retroEvent('error','No se pudo abrir el juego')")
                     }

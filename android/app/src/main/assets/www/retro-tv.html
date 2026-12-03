@@ -125,15 +125,16 @@ function showLd(t,s){$('ld').style.display='flex';$('ldt').textContent=t;$('lds'
 function hideLd(){$('ld').style.display='none'}
 function wasmNuevo(){try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,5,3,1,0,1,10,14,1,12,0,65,0,65,0,65,0,252,10,0,0,11]))&&WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,10,11,1,9,0,67,0,0,0,0,252,0,11]))}catch(e){return false}}
 function retroEvent(k,msg){
- if(k==='ready'){S.run=true;S.loading=false;chg();return}
- S.mode='list';S.run=false;S.loading=false;S.paused=false;S.nat=false;S.err='';
+ if(k==='status'){S.nst=msg||'';chg();return}
+ if(k==='ready'){S.run=true;S.loading=false;S.nst='';chg();return}
+ S.mode='list';S.run=false;S.loading=false;S.paused=false;S.nat=false;S.nst='';S.err=msg||'';
  $('menu').style.display='block';
  if(msg){var p=$('prev');p.textContent=msg;p.style.display='block';setTimeout(function(){p.style.display='none'},9000)}
  render();chg()}
 function start(r){
  var sy=SYS[S.si];
  if(NATIVE){var okN=false;try{okN=Android.retroStart(sy.k,r.p)}catch(e){}
-  if(okN){S.mode='play';S.loading=true;S.nat=true;S.title=r.n;S.run=false;S.err='';S.paused=false;$('menu').style.display='none';$('conn').style.display='none';chg();return}}S.mode='play';S.loading=true;S.title=r.n;S.run=false;
+  if(okN){S.mode='play';S.loading=true;S.nat=true;S.title=r.n;S.run=false;S.err='';S.nst='';S.paused=false;$('menu').style.display='none';$('conn').style.display='none';chg();return}}S.mode='play';S.loading=true;S.title=r.n;S.run=false;
  $('menu').style.display='none';$('conn').style.display='none';$('game').style.display='block';
  var ua=(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'?';try{localStorage.retro_play=r.n}catch(e){}try{localStorage.removeItem('retro_log')}catch(e){}
  showLd('Cargando '+r.n+'…','Navegador interno: Chrome '+ua+' · RAM: '+(navigator.deviceMemory||'?')+' GB · modo: '+(wasmNuevo()?'moderno':'compatible'));
@@ -154,7 +155,7 @@ function fail(m){S.loading=false;S.err=m;showLd(m,'Apretá ATRÁS en el control 
 
 function hostView(id){prune();var i=S.pl.findIndex(function(p){return p.id===id});if(i>=0)S.pl[i].seen=Date.now();
  var sy=SYS[S.si],L=romsOf(sy.k),cur=S.mode==='sys'?sy.n.replace('<br>',' '):(S.mode==='list'?(L[S.gi]?L[S.gi].n:''):S.title);
- return JSON.stringify({game:'retro',mode:S.mode,me:i,pad:i<0?-1:S.pl[i].slot,cur:cur,sys:sy.k,count:S.mode==='sys'?romsOf(sy.k).length:L.length,idx:S.gi,run:S.run,loading:S.loading,err:S.err,stretch:S.stretch,paused:S.paused,native:NATIVE,perm:S.perm,empty:S.roms.length===0,players:S.pl.map(function(p){return p.name})})}
+ return JSON.stringify({game:'retro',mode:S.mode,me:i,pad:i<0?-1:S.pl[i].slot,cur:cur,sys:sy.k,count:S.mode==='sys'?romsOf(sy.k).length:L.length,idx:S.gi,run:S.run,loading:S.loading,err:S.err,stretch:S.stretch,paused:S.paused,native:NATIVE,nst:S.nst||'',perm:S.perm,empty:S.roms.length===0,players:S.pl.map(function(p){return p.name})})}
 function hostAct(s){var r={};try{var b=JSON.parse(s);prune();var i=S.pl.findIndex(function(p){return p.id===b.id});if(i>=0)S.pl[i].seen=Date.now();
  if(b.t==='join'){var sl=slotFree();if(sl<0)r={err:'Ya hay 4 jugadores'};else{var id=Math.random().toString(36).slice(2);S.pl.push({id:id,name:String(b.name||'Jugador').trim().slice(0,12)||'Jugador',slot:sl,seen:Date.now()});r={id:id}}}
  else if(b.t==='conn'&&i>=0){S.dis=false;S.force=true;S.connN=S.pl.length}

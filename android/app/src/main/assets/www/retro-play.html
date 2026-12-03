@@ -52,8 +52,8 @@ function show(){var A=$('#app');
  if(lastMode!==s.mode){releaseAll();stopRep();lastMode=s.mode}
  ui()}
 function ui(){var inf=$('#info'),op=$('#opts'),ti=$('#ti');if(!inf||!s)return;
- if(s.mode==='play'){inf.style.display='none';op.style.display='none';ti.style.display='block';ti.innerHTML='Jugador '+(s.pad+1)+' · <b>'+E(s.cur)+'</b>'+(s.err?' · '+E(s.err):(s.run?(s.paused?' · PAUSA':''):' · cargando…'));return}
- var list=s.mode==='list',msg=(!s.perm&&s.empty)?'Mirá la TV: falta el permiso o subí juegos por Wi-Fi':(s.empty?'No hay juegos: mirá la TV':'');
+ if(s.mode==='play'){inf.style.display='none';op.style.display='none';ti.style.display='block';ti.innerHTML='Jugador '+(s.pad+1)+' · <b>'+E(s.cur)+'</b>'+(s.err?' · '+E(s.err):(s.run?(s.paused?' · PAUSA':''):' · cargando…'+(s.nst?' ('+E(s.nst)+')':'')));return}
+ var list=s.mode==='list',msg=s.err?s.err:((!s.perm&&s.empty)?'Mirá la TV: falta el permiso o subí juegos por Wi-Fi':(s.empty?'No hay juegos: mirá la TV':''));
  ti.style.display='none';inf.style.display='block';op.style.display='flex';
  inf.innerHTML='<div class="t">'+(list?'ELEGÍ EL JUEGO':'ELEGÍ LA CONSOLA')+'</div><div class="n">'+E(s.cur||'—')+'</div><div class="c">'+(msg?E(msg):(list?(s.idx+1)+' / '+s.count:s.count+' juegos'))+'</div><div class="h">Cruz: elegir · A: entrar · B: volver</div>';
  op.innerHTML='<button onclick="otro()">＋ Otro jugador</button><button onclick="skinSw()">Estilo: '+SK[SKIN].nm+'</button><button onclick="fitSw()">Imagen: '+(FIT==='f'?'llena la pantalla':'proporcional')+'</button>'+(s.native?'':'<button onclick="strt()">TV: '+(s.stretch?'pantalla completa':'normal')+'</button>')}
