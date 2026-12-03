@@ -15,8 +15,8 @@ small{color:#9aa4b8}
 <h1>Subir juegos a la TV</h1>
 <p>Elegí los archivos de tu celular o PC y se guardan en la TV por Wi-Fi. Tienen que estar en la misma red.</p>
 <label>Consola</label>
-<select id="sys"><option value="auto">Automática (por el tipo de archivo)</option><option value="nes">Family / NES</option><option value="snes">Super Nintendo</option><option value="sega">Sega</option></select>
-<small>Para los .zip hay que elegir la consola. Para .nes, .sfc, .smc, .md, .sms o .gen alcanza con “Automática”.</small>
+<select id="sys"><option value="auto">Automática (por el tipo de archivo)</option><option value="nes">Family / NES</option><option value="snes">Super Nintendo</option><option value="sega">Sega</option><option value="ps1">PlayStation (PS1)</option></select>
+<small>Para los .zip y .7z hay que elegir la consola. Para .nes, .sfc, .smc, .md, .sms, .gen, .iso, .cue o .chd alcanza con “Automática”. Los juegos de PlayStation tienen que estar descomprimidos; como son muy pesados, conviene copiarlos directo al pendrive.</small>
 <label>Archivos</label>
 <input id="f" type="file" multiple>
 <button id="go" onclick="go()">Subir</button>

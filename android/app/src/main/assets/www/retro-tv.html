@@ -13,10 +13,10 @@ html{font-size:16px}
 .ttl{position:absolute;left:0;right:0;top:5%;text-align:center;font:900 4.6rem system-ui,Arial,sans-serif;letter-spacing:.12em;text-shadow:0 0 .6rem #4aa3ff,0 .15rem .5rem #000}
 .sub{position:absolute;left:0;right:0;top:15%;text-align:center;font:700 2rem system-ui,Arial,sans-serif;color:#ffe9b0;text-shadow:0 .1rem .3rem #000}
 #cards{position:absolute;left:0;right:0;top:27%;display:flex;justify-content:center}
-.card{width:25rem;height:30rem;margin:0 1.6rem;border-radius:2rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:.35rem solid rgba(255,255,255,.25);box-shadow:0 .6rem 2rem rgba(0,0,0,.7);opacity:.62;transition:transform .2s,opacity .2s;cursor:pointer}
+.card{width:21.5rem;height:28rem;margin:0 .9rem;border-radius:2rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:.35rem solid rgba(255,255,255,.25);box-shadow:0 .6rem 2rem rgba(0,0,0,.7);opacity:.62;transition:transform .2s,opacity .2s;cursor:pointer}
 .card.on{transform:scale(1.1);opacity:1;border-color:#fff3b0;box-shadow:0 0 0 .4rem #fff3b0,0 0 4rem 1rem rgba(255,215,90,.9)}
-.card b{font:900 3.4rem system-ui,Arial,sans-serif;letter-spacing:.06em;line-height:1.1;text-shadow:0 .15rem .4rem #000;padding:0 1rem}
-.card small{display:block;margin-top:1.4rem;font:700 2.1rem system-ui,Arial,sans-serif;background:rgba(0,0,0,.45);border-radius:99px;padding:.25rem 1.2rem}
+.card b{font:900 3rem system-ui,Arial,sans-serif;letter-spacing:.06em;line-height:1.1;text-shadow:0 .15rem .4rem #000;padding:0 1rem}
+.card small{display:block;margin-top:1.4rem;font:700 1.9rem system-ui,Arial,sans-serif;background:rgba(0,0,0,.45);border-radius:99px;padding:.25rem 1.2rem}
 #list{position:absolute;left:12%;right:12%;top:19%;height:66%;display:none}
 .row{height:8.6rem;margin:.6rem 0;border-radius:1.4rem;background:rgba(20,10,4,.72);border:.25rem solid rgba(201,150,46,.6);display:flex;align-items:center;padding:0 2.4rem;font:800 3.4rem system-ui,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.75}
 .row.on{opacity:1;background:rgba(255,215,90,.92);color:#2a1600;border-color:#fff;box-shadow:0 0 3rem rgba(255,215,90,.9);transform:scale(1.03)}
@@ -62,7 +62,8 @@ const E=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const SYS=[
  {k:'nes',n:'FAMILY<br>NES',core:'nes',a:'#d8402f',b:'#6d130c'},
  {k:'snes',n:'SUPER<br>NINTENDO',core:'snes',a:'#7b6fd6',b:'#2a2468'},
- {k:'sega',n:'SEGA',core:'segaMD',a:'#2f7fe0',b:'#0e2a63'}];
+ {k:'sega',n:'SEGA',core:'segaMD',a:'#2f7fe0',b:'#0e2a63'},
+ {k:'ps1',n:'PLAY<br>STATION',core:'ps1',a:'#6a7896',b:'#1b2236'}];
 const S={mode:'sys',si:0,gi:0,roms:[],dirs:[],pl:[],perm:true,appdir:'',run:false,loading:false,err:'',stretch:false,title:'',paused:false};
 const $=id=>document.getElementById(id);
 function prune(){var n=Date.now(),b=S.pl.length;S.pl=S.pl.filter(function(p){return n-p.seen<15000});return S.pl.length!==b}
@@ -92,7 +93,7 @@ function render(){
  $('sub').textContent=S.mode==='sys'?'ELEGÍ LA CONSOLA':(L.length?(S.gi+1)+' / '+L.length:'');
  var msg='';
  if(!S.perm&&empty)msg='Falta el permiso para leer la carpeta <b>Juegos</b>.<small>Apretá OK y activá “Permitir acceso a todos los archivos” para Juegos TV.<br>O pasá los juegos por Wi-Fi: <b>http://'+E(HOST)+'/subir</b></small>';
- else if(empty)msg='No encontré juegos todavía.<small>Copiá la carpeta <b>Juegos</b> (con las subcarpetas NES, SNES y Sega) a la memoria de la TV box, o conectá el pendrive.'+'<br>O pasalos por Wi-Fi: <b>http://'+E(HOST)+'/subir</b>'+(S.appdir?'<br>Carpeta de la app: '+E(S.appdir):'')+'</small>';
+ else if(empty)msg='No encontré juegos todavía.<small>Copiá la carpeta <b>Juegos</b> (con las subcarpetas NES, SNES, Sega y PS1) a la memoria de la TV box, o conectá el pendrive.'+'<br>O pasalos por Wi-Fi: <b>http://'+E(HOST)+'/subir</b>'+(S.appdir?'<br>Carpeta de la app: '+E(S.appdir):'')+'</small>';
  else if(S.mode==='list'&&!L.length)msg='No hay juegos de esta consola.';
  $('msg').innerHTML=msg;$('msg').style.display=msg&&S.mode==='sys'||(msg&&S.mode==='list')?'block':'none';
  if(S.mode==='sys'){
@@ -133,6 +134,7 @@ function retroEvent(k,msg){
  render();chg()}
 function start(r){
  var sy=SYS[S.si];
+ if(sy.k==='ps1'&&!NATIVE){retroEvent('exit','PlayStation solo funciona dentro de la app (emulador nativo)');return}
  if(NATIVE){var okN=false;try{okN=Android.retroStart(sy.k,r.p)}catch(e){}
   if(okN){S.mode='play';S.loading=true;S.nat=true;S.title=r.n;S.run=false;S.err='';S.nst='';S.paused=false;$('menu').style.display='none';$('conn').style.display='none';chg();return}}S.mode='play';S.loading=true;S.title=r.n;S.run=false;
  $('menu').style.display='none';$('conn').style.display='none';$('game').style.display='block';

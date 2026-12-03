@@ -12,8 +12,11 @@ dependencies {
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("androidx.core:core:1.12.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
-    // Emuladores nativos (NES, SNES, Sega) dentro de la app
+    // Emuladores nativos (NES, SNES, Sega, PlayStation) dentro de la app
     implementation("com.github.Swordfish90:LibretroDroid:0.14.0")
+    // Lectura de .7z (NES, SNES, Sega)
+    implementation("org.apache.commons:commons-compress:1.21")
+    implementation("org.tukaani:xz:1.9")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.6.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 }

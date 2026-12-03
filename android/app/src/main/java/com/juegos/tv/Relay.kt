@@ -52,6 +52,7 @@ class Relay(private val ctx: Context, private val host: WebView) : NanoHTTPD(300
         "nes", "family", "famicom", "nintendo", "familygame" -> "nes"
         "snes", "supernintendo", "superfamicom", "supernes" -> "snes"
         "sega", "mastersystem", "megadrive", "genesis", "segagenesis", "segamegadrive", "segamastersystem", "gamegear" -> "sega"
+        "ps1", "psx", "psone", "playstation", "playstation1", "sonyplaystation", "ps" -> "ps1"
         else -> null
     }
 
@@ -59,7 +60,33 @@ class Relay(private val ctx: Context, private val host: WebView) : NanoHTTPD(300
         "nes", "fds", "unf", "unif" -> "nes"
         "sfc", "smc", "fig", "swc" -> "snes"
         "sms", "md", "gen", "smd", "gg" -> "sega"
+        "iso", "cue", "chd", "pbp", "m3u" -> "ps1"
         else -> null
+    }
+
+    /** Archivos que forman parte de otro juego (las pistas .bin de un .cue, los discos de un .m3u): no se listan solos. */
+    private fun hiddenParts(kids: Array<File>): Set<String> {
+        val out = HashSet<String>()
+        for (f in kids) {
+            if (!f.isFile) continue
+            val e = f.extension.lowercase()
+            if ((e != "cue" && e != "m3u") || f.length() > 262144) continue
+            try {
+                for (line in f.readLines()) {
+                    val t = line.trim()
+                    if (e == "cue") {
+                        if (!t.startsWith("FILE", true)) continue
+                        val a = t.indexOf('"'); val b = t.lastIndexOf('"')
+                        val n = if (a >= 0 && b > a) t.substring(a + 1, b) else t.substring(4).trim().substringBeforeLast(' ')
+                        if (n.isNotEmpty()) out.add(File(n.replace('\\', '/')).name.lowercase())
+                    } else {
+                        if (t.isEmpty() || t.startsWith("#")) continue
+                        out.add(File(t.replace('\\', '/')).name.lowercase())
+                    }
+                }
+            } catch (x: Exception) { }
+        }
+        return out
     }
 
     private fun juegosDirs(): List<File> {
@@ -81,11 +108,17 @@ class Relay(private val ctx: Context, private val host: WebView) : NanoHTTPD(300
         val seen = HashSet<String>()
         fun walk(dir: File, sys: String?, depth: Int) {
             val kids = try { dir.listFiles() } catch (e: Exception) { null } ?: return
+            val hidden = hiddenParts(kids)
             for (f in kids.sortedBy { it.name.lowercase() }) {
                 if (f.name.startsWith(".")) continue
-                if (f.isDirectory) { if (depth < 3) walk(f, sysByFolder(f.name) ?: sys, depth + 1); continue }
+                if (f.isDirectory) { if (depth < 3 && !f.name.equals("bios", true)) walk(f, sysByFolder(f.name) ?: sys, depth + 1); continue }
                 val ext = f.name.substringAfterLast('.', "")
-                val s = if (ext.equals("zip", true) || ext.equals("7z", true)) sys else (sysByExt(ext) ?: if (ext.equals("bin", true)) (if (sys == "sega") "sega" else null) else null)
+                val packed = ext.equals("zip", true) || ext.equals("7z", true)
+                // Los juegos de PlayStation no se leen dentro de .zip / .7z: tienen que estar descomprimidos
+                if (packed && sys == "ps1") continue
+                if (sys == "ps1" && f.name.lowercase() in hidden) continue
+                val s = if (packed) sys
+                        else (sysByExt(ext) ?: if (ext.equals("bin", true)) (if (sys == "sega") "sega" else if (sys == "ps1" && f.length() != 524288L) "ps1" else null) else null)
                 val sy = s ?: continue
                 val key = sy + "/" + f.name.lowercase() + "/" + f.length()
                 if (!seen.add(key)) continue
@@ -121,12 +154,13 @@ class Relay(private val ctx: Context, private val host: WebView) : NanoHTTPD(300
         if (name.isEmpty() || name.startsWith(".")) return json(false, "Nombre de archivo no válido")
         val ext = name.substringAfterLast('.', "").lowercase()
         val pick = (s.parameters["sys"]?.firstOrNull() ?: "auto").lowercase()
-        val sys = when (pick) { "nes", "snes", "sega" -> pick; else -> sysByExt(ext) }
+        val sys = when (pick) { "nes", "snes", "sega", "ps1" -> pick; else -> sysByExt(ext) }
         val isImg = ext == "jpg" || ext == "jpeg" || ext == "png"
         val isPack = ext == "zip" || ext == "7z"
         if (sys == null) return json(false, if (isPack || isImg) "Elegí la consola para este archivo" else "Formato no reconocido: .$ext")
-        if (sysByExt(ext) == null && !isPack && !isImg && !(ext == "bin" && sys == "sega")) return json(false, "Formato no válido: .$ext")
-        val folder = when (sys) { "nes" -> "NES"; "snes" -> "SNES"; else -> "Sega" }
+        if (sys == "ps1" && isPack) return json(false, "PlayStation: subí el juego descomprimido (.iso, .cue + .bin o .chd)")
+        if (sysByExt(ext) == null && !isPack && !isImg && !(ext == "bin" && (sys == "sega" || sys == "ps1"))) return json(false, "Formato no válido: .$ext")
+        val folder = when (sys) { "nes" -> "NES"; "snes" -> "SNES"; "ps1" -> "PS1"; else -> "Sega" }
         val base = ctx.getExternalFilesDir(null) ?: return json(false, "No hay almacenamiento disponible")
         val dir = File(base, "Juegos/$folder")
         dir.mkdirs()

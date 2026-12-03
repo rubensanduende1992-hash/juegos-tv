@@ -57,6 +57,7 @@ class RetroPlayer(
             "nes" -> "libfceumm_libretro_android.so"
             "snes" -> "libsnes9x_libretro_android.so"
             "sega" -> "libgenesis_plus_gx_libretro_android.so"
+            "ps1" -> "libpcsx_rearmed_libretro_android.so"
             else -> null
         }
 
@@ -73,14 +74,16 @@ class RetroPlayer(
             KeyEvent.KEYCODE_BUTTON_A,      // 8  A
             KeyEvent.KEYCODE_BUTTON_X,      // 9  X
             KeyEvent.KEYCODE_BUTTON_L1,     // 10 L
-            KeyEvent.KEYCODE_BUTTON_R1      // 11 R
+            KeyEvent.KEYCODE_BUTTON_R1,     // 11 R (L1 / R1 en PlayStation)
+            KeyEvent.KEYCODE_BUTTON_L2,     // 12 L2 (PlayStation)
+            KeyEvent.KEYCODE_BUTTON_R2      // 13 R2 (PlayStation)
         )
     }
 
-    /** Los emuladores no abren .zip por sí solos: se saca la ROM del zip a una carpeta temporal. */
+    /** Los emuladores no abren .zip ni .7z por sí solos: se saca la ROM a una carpeta temporal. */
     private fun resolveRom(rom: File): File? {
         val ext = rom.extension.lowercase()
-        if (ext != "zip") return rom
+        if (ext != "zip" && ext != "7z") return rom
         val base = File(act.cacheDir, "roms")
         val key = rom.nameWithoutExtension.replace(Regex("[^A-Za-z0-9._-]"), "_") + "_" + rom.length() + "_" + rom.lastModified()
         val out = File(base, key)
@@ -88,6 +91,10 @@ class RetroPlayer(
         base.listFiles()?.forEach { if (it.name != key) it.deleteRecursively() }
         out.listFiles()?.firstOrNull { it.isFile && it.length() > 0 && it.extension.lowercase() in ROM_EXT }?.let { return it }
         out.mkdirs()
+        return if (ext == "zip") extractZip(rom, out) else extract7z(rom, out)
+    }
+
+    private fun extractZip(rom: File, out: File): File? {
         return java.util.zip.ZipFile(rom).use { zf ->
             var found: java.util.zip.ZipEntry? = null
             val en = zf.entries()
@@ -103,6 +110,66 @@ class RetroPlayer(
                 zf.getInputStream(ent).use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
                 dest
             }
+        }
+    }
+
+    /** Los juegos de NES, SNES y Sega son chicos: el .7z se lee en memoria (máximo 64 MB). */
+    private fun extract7z(rom: File, out: File): File? {
+        if (rom.length() > 64L * 1024 * 1024) throw java.io.IOException("El .7z es demasiado grande (más de 64 MB)")
+        val ch = org.apache.commons.compress.utils.SeekableInMemoryByteChannel(rom.readBytes())
+        val z = org.apache.commons.compress.archivers.sevenz.SevenZFile(ch)
+        try {
+            var e = z.nextEntry
+            while (e != null) {
+                if (!e.isDirectory && File(e.name).extension.lowercase() in ROM_EXT) {
+                    val dest = File(out, File(e.name).name)
+                    val buf = ByteArray(65536)
+                    dest.outputStream().use { o ->
+                        while (true) {
+                            val n = z.read(buf, 0, buf.size)
+                            if (n < 0) break
+                            o.write(buf, 0, n)
+                        }
+                    }
+                    return dest
+                }
+                e = z.nextEntry
+            }
+            return null
+        } finally {
+            try { z.close() } catch (x: Exception) { }
+        }
+    }
+
+    /**
+     * PlayStation: el emulador busca la BIOS en la carpeta del sistema. Si en el pendrive hay una carpeta
+     * "BIOS" (por ejemplo Juegos/BIOS) con el archivo de 512 KB (scph1001.bin, etc.), se copia ahí.
+     * Sin BIOS también anda, pero con menos compatibilidad.
+     */
+    private fun prepareBios(rom: File) {
+        try {
+            var dir: File? = rom.parentFile
+            var level = 0
+            while (dir != null && level < 3) {
+                val cands = ArrayList<File>()
+                val here: File = dir
+                for (f in here.listFiles() ?: emptyArray()) {
+                    if (f.isDirectory && f.name.equals("bios", true)) {
+                        for (b in f.listFiles() ?: emptyArray()) cands.add(b)
+                    } else if (f.isFile && f.name.lowercase().startsWith("scph")) {
+                        cands.add(f)
+                    }
+                }
+                for (b in cands) {
+                    if (!b.isFile || b.length() != 524288L) continue
+                    val dest = File(act.filesDir, b.name.lowercase())
+                    if (!dest.isFile || dest.length() != b.length()) b.copyTo(dest, overwrite = true)
+                }
+                dir = dir.parentFile
+                level++
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "No se pudo copiar la BIOS", e)
         }
     }
 
@@ -122,14 +189,17 @@ class RetroPlayer(
             var real: File? = null
             var err: String? = null
             try {
-                if (rom.extension.equals("7z", true)) err = "Los .7z no se pueden abrir: descomprimilo o usá .zip"
+                val packed = rom.extension.equals("zip", true) || rom.extension.equals("7z", true)
+                if (core == "ps1" && packed) err = "PlayStation: descomprimí el juego y dejá el .iso, .cue o .chd"
+                else if (rom.extension.equals("rar", true)) err = "Los .rar no se pueden abrir: descomprimilo o pasalo a .zip o .7z"
                 else {
+                    if (core == "ps1") prepareBios(rom)
                     real = resolveRom(rom)
-                    if (real == null) err = "No encontré un juego dentro del zip (" + rom.name + ")"
+                    if (real == null) err = "No encontré un juego dentro del archivo (" + rom.name + ")"
                 }
             } catch (e: Throwable) {
                 Log.e(TAG, "Error al preparar la ROM", e)
-                err = "No se pudo abrir el zip: " + e.message
+                err = "No se pudo abrir el archivo comprimido: " + e.message
             }
             act.runOnUiThread {
                 if (my != session || !active) return@runOnUiThread
@@ -196,9 +266,10 @@ class RetroPlayer(
                 }
             })
             jobs.add(sc.launch {
-                delay(12000)
+                val wait = if (core == "ps1") 30000L else 12000L
+                delay(wait)
                 if (my == session && active && !gotFrame) {
-                    onStatus("Sin imagen después de 12 s: el emulador no está dibujando (" + core + ")")
+                    onStatus("Sin imagen después de " + (wait / 1000) + " s: el emulador no está dibujando (" + core + ")")
                 }
             })
 
